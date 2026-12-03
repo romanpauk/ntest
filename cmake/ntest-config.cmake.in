@@ -1,0 +1,6 @@
+# find_package(ntest): ntest::ntest, of the form it was built (ntest_FORM:
+# header, static or shared; ntest_FREESTANDING), and ntest::main, a library
+# that gives a program of tests its main.
+include("${CMAKE_CURRENT_LIST_DIR}/ntest-targets.cmake")
+set(ntest_FORM @ntest_form@)
+set(ntest_FREESTANDING @NTEST_FREESTANDING@)

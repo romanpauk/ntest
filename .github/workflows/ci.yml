@@ -1,0 +1,59 @@
+# ntest's own checks: a tree of each form, by GCC and by Clang, each of
+# whose tests checks its own form (the header-only tree also ntest used by
+# another project, and, by GCC, the Windows build by MinGW-w64, which is
+# compiled and checked but not run here: the test is skipped).
+
+name: ci
+
+# Off: runs only when started by hand (Actions, ci, Run workflow). To run
+# it on every change again, add back:
+#   push:
+#   pull_request:
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ntest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        form: [header, static, shared, freestanding, freestanding-static]
+        include:
+          - form: header
+            options: ""
+          - form: static
+            options: -DNTEST_HEADER_ONLY=OFF
+          - form: shared
+            options: -DNTEST_HEADER_ONLY=OFF -DBUILD_SHARED_LIBS=ON
+          - form: freestanding
+            options: -DNTEST_FREESTANDING=ON
+          - form: freestanding-static
+            options: -DNTEST_FREESTANDING=ON -DNTEST_HEADER_ONLY=OFF
+    name: ntest (${{ matrix.form }}, ${{ matrix.compiler }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: MinGW-w64
+        if: matrix.form == 'header' && matrix.compiler == 'g++'
+        run: sudo apt-get install -y g++-mingw-w64-x86-64-posix
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} ${{ matrix.options }}
+          cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build -j4 --output-on-failure

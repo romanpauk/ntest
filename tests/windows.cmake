@@ -53,6 +53,19 @@ foreach(program IN LISTS programs)
   if(NOT status EQUAL 0 OR NOT out MATCHES " passed, 0 failed")
     list(APPEND failures "${program} failed")
   endif()
+  # names on standard input (ReadFile), \r\n ended; JSON lines
+  if(program MATCHES "ntest_self\\.exe$")
+    get_filename_component(dir ${program} DIRECTORY)
+    file(WRITE ${dir}/names.txt "regex/search\r\nprint/float\r\n")
+    execute_process(COMMAND ${program} --json --run-stdin
+      INPUT_FILE ${dir}/names.txt RESULT_VARIABLE status
+      OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 60)
+    message("${program} --json --run-stdin: exit ${status}\n${out}${err}")
+    if(NOT status EQUAL 0 OR
+        NOT out MATCHES "\n{\"tests\":2,\"passed\":2,\"failed\":0,")
+      list(APPEND failures "${program} --json --run-stdin failed")
+    endif()
+  endif()
 endforeach()
 if(failures)
   string(REPLACE ";" "\n  " failures "${failures}")

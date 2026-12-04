@@ -3,20 +3,22 @@
 // and defined in detail/platform_impl.hpp, which alone includes a system
 // header.
 //
-// Hosted by default: on POSIX systems <unistd.h>'s write and <time.h>'s
-// clock_gettime, no <stdio.h> and no iostreams. With NTEST_FREESTANDING
-// (and -ffreestanding) ntest includes no C library header and calls nothing
-// of it; one thread then. Where the compiler targets Linux on x86_64,
-// aarch64 or riscv64 (NTEST_RAW_SYSCALLS) it makes its two system calls
-// itself, by their instruction (write, to 1 and 2, and clock_gettime), and
-// includes the kernel's <asm/unistd.h> only. The program may supply
+// Hosted by default: on POSIX systems <unistd.h>'s write and read and
+// <time.h>'s clock_gettime, no <stdio.h> and no iostreams. With
+// NTEST_FREESTANDING (and -ffreestanding) ntest includes no C library header
+// and calls nothing of it; one thread then. Where the compiler targets Linux
+// on x86_64, aarch64 or riscv64 (NTEST_RAW_SYSCALLS) it makes its system
+// calls itself, by their instruction (write, to 1 and 2, clock_gettime, and
+// read, of 0, for --run-stdin alone), and includes the kernel's
+// <asm/unistd.h> only. The program may supply
 //   extern "C" long ntest_write(const void *data, unsigned long size);
 //   extern "C" uint64_t ntest_now_ns(void);
 // which are used where it does (ntest_write then takes standard error too).
 // Else, on bare metal, other systems or architectures, or with
 // NTEST_NO_SYSCALLS (bare metal built by a compiler that targets Linux), it
 // must supply ntest_write and may supply ntest_now_ns: without it no time
-// is printed, and --shuffle's seed is 1 unless given. As of any
+// is printed, and --shuffle's seed is 1 unless given; there is no standard
+// input (--run-stdin is an error). As of any
 // freestanding program, GCC and Clang expect memcpy, memmove, memset and
 // memcmp, and the start code constructs the static objects (the tests)
 // before main, which NTEST_MAIN gives C linkage.
@@ -135,6 +137,11 @@ NTEST_API void write(int to, const char *data, size_t size);
 // A monotonic clock's nanoseconds; 0 where there is none (freestanding
 // without ntest_now_ns, off Linux).
 NTEST_API uint64_t now_ns();
+
+// Of standard input, up to size bytes: how many it read, 0 at its end (or,
+// on Windows, where reading failed), -1 where it failed or there is none
+// (freestanding off Linux).
+NTEST_API long read(char *data, size_t size);
 
 } // namespace platform
 } // namespace NTEST_ABI

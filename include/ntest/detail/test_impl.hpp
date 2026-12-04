@@ -27,13 +27,16 @@ NTEST_API size_t checks = 0;
 #endif
 
 // The running test: its failures, whether it skipped and why, and its name;
-// written by the threads that check, atomically.
+// written by the threads that check, atomically. How failures print (as
+// JSON lines, with the repetition), set before any test runs.
 struct Running {
   const Case *test;
   size_t failures;
   bool skipped;
   const char *why;
   char name[max_name + 1];
+  bool json, repeated;
+  uint64_t repetition;
 };
 NTEST_IMPL Running running = {};
 
@@ -113,6 +116,83 @@ NTEST_IMPL const char *name(const Case &c, char (&text)[max_name + 1]) {
   return text;
 }
 
+// text, n bytes of it, as a JSON string: in quotes, " and \ escaped, and
+// control characters as \u00XX; other bytes as they are.
+NTEST_IMPL void json(Out &out, const char *text, size_t n) {
+  out << '"';
+  for (size_t i = 0; i < n; ++i) {
+    const auto u = static_cast<unsigned char>(text[i]);
+    if (u == '"' || u == '\\') {
+      out << '\\' << text[i];
+    } else if (u < 0x20) {
+      out << "\\u00" << "0123456789abcdef"[u >> 4]
+          << "0123456789abcdef"[u & 15];
+    } else {
+      out << text[i];
+    }
+  }
+  out << '"';
+}
+NTEST_IMPL void json(Out &out, const char *text) {
+  json(out, text, length(text));
+}
+
+// A JSON line's start: {"KIND":NAME (null without one); a place,
+// ,"file":FILE,"line":LINE; the running test's repetition, of --repeat
+// over 1.
+NTEST_IMPL void record(Out &out, const char *kind, const char *name) {
+  out << "{\"" << kind << "\":";
+  if (name != nullptr) {
+    json(out, name);
+  } else {
+    out << "null";
+  }
+}
+NTEST_IMPL void place(Out &out, const char *file, int line) {
+  out << ",\"file\":";
+  json(out, file);
+  out << ",\"line\":" << line;
+}
+NTEST_IMPL void repetition(Out &out) {
+  if (running.repeated) {
+    out << ",\"repetition\":" << running.repetition;
+  }
+}
+
+// A failure's text: WHAT[: A vs B].
+NTEST_IMPL void what_failed(Out &out, const char *what, const Value *a,
+                            const Value *b) {
+  out << what;
+  if (a != nullptr) {
+    out << ": ";
+    out.value(*a, true);
+    out << " vs ";
+    out.value(*b, true);
+  }
+}
+
+// The notes of a thread as JSON objects, outermost first, each text cut to
+// room bytes; whether there was one.
+NTEST_IMPL bool json_notes(Out &out, const Note *note, char *text,
+                           size_t room) {
+  if (note == nullptr) {
+    return false;
+  }
+  if (json_notes(out, note->up, text, room)) {
+    out << ',';
+  }
+  out << "{\"file\":";
+  json(out, note->file);
+  out << ",\"line\":" << note->line << ",\"text\":";
+  Out values(text, room, 0);
+  for (size_t i = 0; i < note->count; ++i) {
+    values.value(note->values[i], false);
+  }
+  json(out, text, values.size);
+  out << '}';
+  return true;
+}
+
 // The notes of a thread, outermost first.
 NTEST_IMPL void notes(Out &out, const Note *note) {
   if (note == nullptr) {
@@ -132,14 +212,25 @@ NTEST_IMPL void report(const char *file, int line, const char *what,
   count(running.failures);
   char buffer[2048];
   Out out(buffer, sizeof buffer, 1);
-  out << file << ':' << line << ": error: " << what;
-  if (a != nullptr) {
-    out << ": ";
-    out.value(*a, true);
-    out << " vs ";
-    out.value(*b, true);
+  const bool in_test = load(running.test) != nullptr;
+  if (running.json) {
+    char text[1024];
+    Out failed(text, sizeof text, 0);
+    what_failed(failed, what, a, b);
+    record(out, "failure", in_test ? running.name : nullptr);
+    place(out, file, line);
+    repetition(out);
+    out << ",\"text\":";
+    json(out, text, failed.size);
+    out << ",\"notes\":[";
+    json_notes(out, platform::note(), text, sizeof text);
+    out << "]}\n";
+    out.flush();
+    return;
   }
-  if (load(running.test) != nullptr) {
+  out << file << ':' << line << ": error: ";
+  what_failed(out, what, a, b);
+  if (in_test) {
     out << " [test " << running.name << ']';
   }
   out << '\n';
@@ -229,7 +320,8 @@ struct Options {
   const char *include[max_patterns], *exclude[max_patterns];
   int includes, excludes;
   uint64_t repeat, seed;
-  bool list, shuffle, seeded, fail_fast;
+  bool list, shuffle, seeded, fail_fast, json;
+  bool named;    // by --run or --run-stdin
   int verbosity; // 0 quiet, 1, 2 verbose
 };
 
@@ -260,8 +352,12 @@ NTEST_IMPL void usage(Out &out, const char *program) {
          "of them; all\n"
          "                      tests without one)\n"
          "  -x, --exclude REGEX not the tests it matches\n"
+         "  --run NAME          run the test of exactly NAME (repeatable)\n"
+         "  --run-stdin         run the tests named by the lines of standard "
+         "input\n"
          "  --list              the names of the tests selected, one per "
          "line\n"
+         "  --json              JSON lines on stdout, of --list and of a run\n"
          "  --repeat N          run the selection N times\n"
          "  --shuffle[=SEED]    in random order, of SEED\n"
          "  --fail-fast         stop after the first test that fails\n"
@@ -305,6 +401,83 @@ NTEST_IMPL int value_of(const char *arg, const char *long_name,
   return 1;
 }
 
+// The test whose name is n bytes of wanted (its first max_name), marked
+// selected; false when there is none.
+NTEST_IMPL bool select_named(const char *wanted, size_t n) {
+  if (n > max_name) {
+    n = max_name;
+  }
+  for (Case *c = first_case; c != nullptr; c = c->next) {
+    char text[max_name + 1];
+    name(*c, text);
+    size_t i = 0;
+    while (i < n && text[i] != '\0' && text[i] == wanted[i]) {
+      ++i;
+    }
+    if (i == n && text[n] == '\0') {
+      c->selected = true;
+      return true;
+    }
+  }
+  return false;
+}
+
+// A name no test has: on stderr; 2.
+NTEST_IMPL int unnamed(const char *wanted, size_t n) {
+  char buffer[max_name + 64];
+  Out out(buffer, sizeof buffer, 2);
+  out << "ntest: no test named \"";
+  out.write(wanted, n);
+  out << "\"\n";
+  out.flush();
+  return 2;
+}
+
+// A line of --run-stdin, kept bytes of it (of total): its trailing \r
+// dropped, the test it names selected; empty, none. -1, else 2.
+NTEST_IMPL int named_line(const char *line, size_t kept, size_t total) {
+  if (kept == total && kept > 0 && line[kept - 1] == '\r') {
+    --kept;
+  }
+  if (kept == 0 || select_named(line, kept)) {
+    return -1;
+  }
+  return unnamed(line, kept);
+}
+
+// --run-stdin: the tests named by the lines of standard input, selected;
+// -1, else the exit status.
+NTEST_IMPL int select_input() {
+  char chunk[512], line[max_name + 1];
+  size_t kept = 0, total = 0;
+  for (;;) {
+    const long got = platform::read(chunk, sizeof chunk);
+    if (got < 0) {
+      char buffer[128];
+      Out out(buffer, sizeof buffer, 2);
+      out << "ntest: --run-stdin: standard input cannot be read\n";
+      out.flush();
+      return 2;
+    }
+    if (got == 0) {
+      return named_line(line, kept, total);
+    }
+    for (long i = 0; i < got; ++i) {
+      if (chunk[i] != '\n') {
+        if (kept < sizeof line) {
+          line[kept++] = chunk[i];
+        }
+        ++total;
+        continue;
+      }
+      if (const int status = named_line(line, kept, total); status >= 0) {
+        return status;
+      }
+      kept = total = 0;
+    }
+  }
+}
+
 // The options of the command line; -1 to run, else the exit status.
 NTEST_IMPL int parse(int argc, char **argv, const char *program, Options &o) {
   bool options = true;
@@ -337,10 +510,28 @@ NTEST_IMPL int parse(int argc, char **argv, const char *program, Options &o) {
     } else {
       return refuse(program, "--exclude needs a REGEX", "");
     }
+    found = value_of(arg, "--run", nullptr, argc, argv, i, value);
+    if (found == 1) {
+      o.named = true;
+      if (!select_named(value, length(value))) {
+        return unnamed(value, length(value));
+      }
+      continue;
+    }
+    if (found != 0) {
+      return refuse(program, "--run needs a NAME", "");
+    }
     if (equal(arg, "--")) {
       options = false;
+    } else if (equal(arg, "--run-stdin")) {
+      o.named = true;
+      if (const int status = select_input(); status >= 0) {
+        return status;
+      }
     } else if (equal(arg, "--list")) {
       o.list = true;
+    } else if (equal(arg, "--json")) {
+      o.json = true;
     } else if (equal(arg, "--shuffle")) {
       o.shuffle = true;
     } else if (value_of(arg, "--shuffle", nullptr, 0, argv, i, value) == 1) {
@@ -404,12 +595,19 @@ NTEST_IMPL Result run_one(const Case &c, const Options &o, bool timed) {
   store(running.skipped, false);
   store(running.why, static_cast<const char *>(nullptr));
   store(running.test, &c);
-  char buffer[max_name + 64];
+  char buffer[2048];
   Out out(buffer, sizeof buffer, 1);
-  if (o.verbosity == 2) {
+  if (o.json) {
+    record(out, "start", running.name);
+    place(out, c.file, c.line);
+    repetition(out);
+    out << "}\n";
+    out.flush();
+  } else if (o.verbosity == 2) {
     out << "RUN " << running.name << '\n';
     out.flush();
   }
+  const size_t before = load(checks);
   const uint64_t start = timed ? platform::now_ns() : 0;
   if (c.guard == nullptr) {
     c.function();
@@ -421,6 +619,27 @@ NTEST_IMPL Result run_one(const Case &c, const Options &o, bool timed) {
   const Result result = load(running.failures) != 0 ? failed_
                         : load(running.skipped)     ? skipped_
                                                     : passed_;
+  if (o.json) {
+    record(out, "end", running.name);
+    repetition(out);
+    out << ",\"outcome\":\""
+        << (result == failed_    ? "failed"
+            : result == skipped_ ? "skipped"
+                                 : "passed")
+        << '"';
+    const char *why = load(running.why);
+    if (result == skipped_ && why != nullptr) {
+      out << ",\"why\":";
+      json(out, why);
+    }
+    out << ",\"checks\":" << load(checks) - before;
+    if (timed) {
+      out << ",\"ns\":" << ns;
+    }
+    out << "}\n";
+    out.flush();
+    return result;
+  }
   if (result == failed_ || o.verbosity == 2 ||
       (result == skipped_ && o.verbosity == 1)) {
     out << (result == failed_    ? "FAILED "
@@ -466,6 +685,9 @@ NTEST_OUTLINE int run(int argc, char **argv) {
   Options o{};
   o.repeat = 1;
   o.verbosity = 1;
+  for (Case *c = first_case; c != nullptr; c = c->next) {
+    c->selected = false; // --run marks those it names
+  }
   if (const int status = parse(argc, argv, program, o); status >= 0) {
     return status;
   }
@@ -500,7 +722,7 @@ NTEST_OUTLINE int run(int argc, char **argv) {
   for (Case *c = first_case; c != nullptr; c = c->next) {
     char text[max_name + 1];
     name(*c, text);
-    c->selected = o.includes == 0;
+    c->selected = c->selected || (o.includes == 0 && !o.named);
     for (int i = 0; i < o.includes + o.excludes; ++i) {
       const bool include = i < o.includes;
       if (c->selected == include) {
@@ -528,8 +750,16 @@ NTEST_OUTLINE int run(int argc, char **argv) {
     return 2;
   }
   if (o.list) {
+    if (o.json) {
+      out << "{\"ntest\":1}\n";
+    }
     for (const Case *c = first_case; c != nullptr; c = c->next) {
-      if (c->selected) {
+      if (c->selected && o.json) {
+        char text[max_name + 1];
+        record(out, "test", name(*c, text));
+        place(out, c->file, c->line);
+        out << "}\n";
+      } else if (c->selected) {
         name(*c, out);
         out << '\n';
       }
@@ -543,7 +773,15 @@ NTEST_OUTLINE int run(int argc, char **argv) {
   if (o.shuffle && !o.seeded) {
     state = o.seed = timed ? platform::now_ns() / 1000 % 1000000 : 1;
   }
-  if (o.shuffle && o.verbosity > 0) {
+  running.json = o.json;
+  running.repeated = o.repeat > 1;
+  if (o.json) {
+    out << "{\"ntest\":1}\n";
+    if (o.shuffle) {
+      out << "{\"seed\":" << o.seed << "}\n";
+    }
+    out.flush();
+  } else if (o.shuffle && o.verbosity > 0) {
     out << "shuffle seed " << o.seed << '\n';
     out.flush();
   }
@@ -552,6 +790,7 @@ NTEST_OUTLINE int run(int argc, char **argv) {
   bool halted = false;
   const uint64_t start = timed ? platform::now_ns() : 0;
   for (uint64_t r = 0; r < o.repeat && !halted; ++r) {
+    running.repetition = r;
     if (o.shuffle) {
       for (Case *c = first_case; c != nullptr; c = c->next) {
         c->key = next_random(state);
@@ -575,6 +814,25 @@ NTEST_OUTLINE int run(int argc, char **argv) {
     sort(by_key);
   }
 
+  if (o.json) {
+    out << "{\"tests\":" << tests << ",\"passed\":" << counts[passed_]
+        << ",\"failed\":" << counts[failed_]
+        << ",\"skipped\":" << counts[skipped_]
+        << ",\"checks\":" << load(checks);
+    if (timed) {
+      out << ",\"ns\":" << ns;
+    }
+    if (o.shuffle) {
+      out << ",\"seed\":" << o.seed;
+    }
+    if (halted) {
+      out << ",\"stopped\":true";
+    }
+    out << "}\n";
+    out.flush();
+    running.json = false;
+    return counts[failed_] != 0 ? 1 : 0;
+  }
   if (halted && o.verbosity > 0) {
     out << "stopped after the first failure (--fail-fast)\n";
   }

@@ -191,7 +191,7 @@ if(NTEST_BUILD_TESTS)
     set(failing -- $<TARGET_FILE:ntest_failing>)
     set(at "[^\n]*tests/failing.cpp:[0-9]+: error: ")
     add_test(NAME failing_all COMMAND ${expect} EXIT 1
-      OUT "\n24 tests, 8 passed, 14 failed, 2 skipped, [0-9]+ checks, [0-9.]+ ms\n$"
+      OUT "\n25 tests, 8 passed, 15 failed, 2 skipped, [0-9]+ checks, [0-9.]+ ms\n$"
       OUT "FAILED fail/check\n" NOT "PASSED"
       ${failing})
     add_test(NAME failing_check COMMAND ${expect} EXIT 1
@@ -294,6 +294,102 @@ if(NTEST_BUILD_TESTS)
       LINES 200 "${at}NTEST_CHECK_EQ\\(i, -1\\) failed: [0-9]+ vs -1 \\[test threads/failures\\]"
       OUT "\n1 test, 0 passed, 1 failed, 0 skipped, 204 checks"
       ${failing} threads/)
+    # exact names: --run, and --run-stdin of a file (a \r\n, an empty
+    # line, none at the end)
+    add_test(NAME failing_run COMMAND ${expect} EXIT 1
+      OUT "\\[test typed/size<Pair<int, long>>\\]\nFAILED typed/size<Pair<int, long>>\n2 tests, 1 passed, 1 failed"
+      NOT "PASSED"
+      ${failing} -q --run "typed/size<Pair<int, long>>" --run=pass/one)
+    add_test(NAME failing_run_list COMMAND ${expect}
+      OUT "^pass/one\npass/three\n$" ${failing} --list --run pass/one ^pass/t -x two)
+    add_test(NAME failing_run_unknown COMMAND ${expect} EXIT 2
+      ERR "^ntest: no test named \"typed/size\"\n$" NOT "."
+      ${failing} --run pass/one --run typed/size)
+    add_test(NAME failing_run_none COMMAND ${expect} EXIT 2
+      ERR "^ntest: --run needs a NAME\nusage: " ${failing} --run)
+    set(names ${CMAKE_CURRENT_BINARY_DIR}/names)
+    file(WRITE ${names}.txt "pass/one\r\n\ntyped/size<Pair<int, long>>\nskip/plain")
+    file(WRITE ${names}_unknown.txt "pass/one\nnosuch\n")
+    file(WRITE ${names}_empty.txt "")
+    add_test(NAME failing_run_stdin COMMAND ${expect} EXIT 1 IN ${names}.txt
+      OUT "^SKIPPED skip/plain: not here\n"
+      OUT "\nFAILED typed/size<Pair<int, long>>\n3 tests, 1 passed, 1 failed, 1 skipped, 2 checks"
+      ${failing} --run-stdin)
+    add_test(NAME failing_run_stdin_unknown COMMAND ${expect} EXIT 2
+      IN ${names}_unknown.txt ERR "^ntest: no test named \"nosuch\"\n$"
+      NOT "." ${failing} --run-stdin)
+    add_test(NAME failing_run_stdin_empty COMMAND ${expect} EXIT 2
+      IN ${names}_empty.txt ERR "^ntest: no test matches\n$" ${failing} --run-stdin)
+    # --json: the lines, joined; in them FILE is a place's file, NS a time,
+    # NAME and TEXT of the escaped test (fail/json)
+    function(ntest_json var)
+      list(JOIN ARGN "\n" lines)
+      string(REPLACE "FILE" [=["file":"[^"]*tests/failing.cpp"]=] lines
+        "${lines}")
+      string(REPLACE "NS" [=["ns":[0-9]+]=] lines "${lines}")
+      string(REPLACE "NAME" [=["fail/json \\"q\\" \\\\ \\u0009\\u0001"]=]
+        lines "${lines}")
+      string(REPLACE "TEXT" [=["NTEST_CHECK_STR_EQ\(s, \\"x\\"\) failed: \\"a\\\\tb\\" vs \\"x\\""]=]
+        lines "${lines}")
+      set(${var} "${lines}" PARENT_SCOPE)
+    endfunction()
+    # --list: a typed test's each type at the line of its macro
+    ntest_json(json [=[{"ntest":1}]=]
+      [=[{"test":"typed/size<int>",FILE,"line":108}]=]
+      [=[{"test":"typed/size<long>",FILE,"line":108}]=]
+      [=[{"test":"typed/size<Pair<int, long>>",FILE,"line":108}]=]
+      [=[{"test":"typed/size<Point>",FILE,"line":108}]=]
+      [=[{"test":"typed/fixture<int>",FILE,"line":115}]=]
+      [=[{"test":"typed/fixture<double>",FILE,"line":115}]=])
+    add_test(NAME failing_json_list COMMAND ${expect} OUT "^${json}\n$"
+      ${failing} --list --json typed/)
+    ntest_json(json [=[{"ntest":1}]=]
+      [=[{"test":"fail/json \\"q\\" \\\\ \\u0009\\u0001",FILE,"line":123}]=])
+    add_test(NAME failing_json_list_escape COMMAND ${expect}
+      OUT "^${json}\n$" ${failing} --list --json ^fail/json)
+    # a run: passed, failed, skipped, in the order registered; no text
+    ntest_json(json [=[{"ntest":1}]=]
+      [=[{"start":"pass/one",FILE,"line":33}]=]
+      [=[{"end":"pass/one","outcome":"passed","checks":1,NS}]=]
+      [=[{"start":"fail/eq",FILE,"line":41}]=]
+      [=[{"failure":"fail/eq",FILE,"line":43,"text":"NTEST_CHECK_EQ\(a, b\) failed: 1 vs 2","notes":\[\]}]=]
+      [=[{"end":"fail/eq","outcome":"failed","checks":1,NS}]=]
+      [=[{"start":"skip/plain",FILE,"line":81}]=]
+      [=[{"end":"skip/plain","outcome":"skipped","why":"not here","checks":0,NS}]=]
+      [=[{"tests":3,"passed":1,"failed":1,"skipped":1,"checks":2,NS}]=])
+    add_test(NAME failing_json_run COMMAND ${expect} EXIT 1 OUT "^${json}\n$"
+      ${failing} --json -v --run skip/plain --run fail/eq --run=pass/one)
+    # a failure's notes, outermost first
+    ntest_json(json
+      [=[{"failure":"fail/info",FILE,"line":76,"text":"NTEST_CHECK_NE\(i, 2\) failed: 2 vs 2","notes":\[{FILE,"line":73,"text":"outer"},{FILE,"line":75,"text":"i=2 half 1"}\]}]=]
+      [=[{"failure":"fail/info",FILE,"line":78,"text":"NTEST_CHECK\(false\) failed","notes":\[{FILE,"line":73,"text":"outer"}\]}]=]
+      [=[{"end":"fail/info","outcome":"failed","checks":5,NS}]=])
+    add_test(NAME failing_json_notes COMMAND ${expect} EXIT 1
+      OUT "\n${json}\n" ${failing} --json fail/info)
+    # escaped: the name's quotes, backslash, tab and \x01, the text's, the
+    # note's line break; with --repeat, the repetition
+    set(json [=[{"ntest":1}]=])
+    foreach(r 0 1)
+      ntest_json(json ${json}
+        "{\"start\":NAME,FILE,\"line\":123,\"repetition\":${r}}"
+        "{\"failure\":NAME,FILE,\"line\":126,\"repetition\":${r},\"text\":TEXT,\"notes\":\\[{FILE,\"line\":124,\"text\":\"line\\\\u000abreak\"}\\]}"
+        "{\"end\":NAME,\"repetition\":${r},\"outcome\":\"failed\",\"checks\":1,NS}")
+    endforeach()
+    ntest_json(json ${json}
+      [=[{"tests":2,"passed":0,"failed":2,"skipped":0,"checks":2,NS}]=])
+    add_test(NAME failing_json_escape COMMAND ${expect} EXIT 1
+      OUT "^${json}\n$" ${failing} --json --repeat 2 ^fail/json)
+    # --shuffle's seed, first and last; --fail-fast stopped
+    ntest_json(json [=[{"ntest":1}]=] [=[{"seed":7}]=] [=[{"start":"fail/]=])
+    ntest_json(last
+      [=[{"tests":1,"passed":0,"failed":1,"skipped":0,"checks":[0-9]+,NS,"seed":7,"stopped":true}]=])
+    add_test(NAME failing_json_shuffle COMMAND ${expect} EXIT 1
+      OUT "^${json}" OUT "\n${last}\n$" NOT "FAILED|stopped after|shuffle seed"
+      ${failing} --json --shuffle=7 --fail-fast fail/)
+    add_test(NAME failing_json_stdin COMMAND ${expect} EXIT 1 IN ${names}.txt
+      LINES 3 [=[{"start":"(pass/one|skip/plain|typed/size<Pair<int, long>>)",.*}]=]
+      OUT [=["tests":3,"passed":1,"failed":1,"skipped":1,]=]
+      ${failing} --run-stdin --json)
     add_test(NAME duplicate COMMAND ${expect} EXIT 2
       ERR "duplicate.cpp:6: error: test \"twice\" defined again \\(first at [^\n]*duplicate.cpp:4\\)\n"
       ERR "duplicate.cpp:7: error: test \"typed<int>\" defined again \\(first at [^\n]*duplicate.cpp:7\\)"
@@ -365,6 +461,24 @@ if(NTEST_BUILD_TESTS)
       add_test(NAME freestanding_linux_errors COMMAND ${expect} EXIT 2
         ERR "^ntest: unknown option --nope\nusage: "
         -- $<TARGET_FILE:ntest_freestanding_linux> --nope)
+      # names on standard input, by ntest's read system call; JSON lines
+      set(names ${CMAKE_CURRENT_BINARY_DIR}/names.txt)
+      file(WRITE ${names} "print/float\nregex/search\n")
+      set(json_tail [=[{"tests":2,"passed":2,"failed":0,"skipped":0,"checks":[0-9]+,"ns":[0-9]+}]=])
+      add_test(NAME freestanding_json COMMAND ${expect} IN ${names}
+        OUT [=[^{"ntest":1}
+{"start":"regex/search",]=] OUT "\n${json_tail}\n$"
+        -- $<TARGET_FILE:ntest_freestanding> --json --run-stdin)
+      add_test(NAME freestanding_linux_json COMMAND ${expect} IN ${names}
+        LINES 2 [=[{"end":"(print/float|regex/search)","outcome":"passed",.*}]=]
+        OUT "\n${json_tail}\n$"
+        -- $<TARGET_FILE:ntest_freestanding_linux> --json --run-stdin)
+      add_test(NAME freestanding_linux_list COMMAND ${expect}
+        OUT [=[^{"ntest":1}
+{"test":"freestanding_linux/fails","file":"[^"]*tests/freestanding_linux.cpp","line":[0-9]+}
+$]=]
+        -- $<TARGET_FILE:ntest_freestanding_linux> --list --json
+        --run freestanding_linux/fails)
       # no undefined symbol but the hooks, weak
       add_test(NAME freestanding_linux_symbols COMMAND ${symbols} FREESTANDING
         $<TARGET_FILE:ntest_freestanding_linux>)

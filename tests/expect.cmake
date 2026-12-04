@@ -2,14 +2,15 @@
 # own properties cannot check an exit status and its output at once.
 #
 #   cmake -P expect.cmake [EXIT N] [OUT REGEX]... [NOT REGEX]... [ERR REGEX]...
-#         [LINES N REGEX]... [TWICE] -- PROGRAM [ARGUMENT...]
+#         [LINES N REGEX]... [TWICE] [IN FILE] -- PROGRAM [ARGUMENT...]
 #
 # EXIT: its status (default 0). OUT and NOT: regular expressions (CMake's)
 # that its standard output matches, and does not; ERR: one its standard
 # error matches. LINES: N lines of its output match REGEX whole. TWICE: run
-# again, the same output but for times.
+# again, the same output but for times. IN: its standard input, of FILE.
 set(exit 0)
 set(twice OFF)
+set(input)
 set(command)
 foreach(kind out not err lines)
   set(${kind}_count 0)
@@ -30,6 +31,9 @@ while(i LESS CMAKE_ARGC)
     endwhile()
   elseif(arg STREQUAL "TWICE")
     set(twice ON)
+  elseif(arg STREQUAL "IN")
+    set(input INPUT_FILE "${CMAKE_ARGV${i}}")
+    math(EXPR i "${i} + 1")
   elseif(arg MATCHES "^(EXIT|OUT|NOT|ERR|LINES)$")
     string(TOLOWER "${arg}" kind)
     set(value "${CMAKE_ARGV${i}}")
@@ -50,7 +54,7 @@ while(i LESS CMAKE_ARGC)
   endif()
 endwhile()
 
-execute_process(COMMAND ${command} RESULT_VARIABLE status
+execute_process(COMMAND ${command} ${input} RESULT_VARIABLE status
   OUTPUT_VARIABLE output ERROR_VARIABLE errors)
 message("${output}")
 if(errors)
@@ -86,7 +90,8 @@ foreach(kind out not err lines)
   endwhile()
 endforeach()
 if(twice)
-  execute_process(COMMAND ${command} OUTPUT_VARIABLE again ERROR_QUIET)
+  execute_process(COMMAND ${command} ${input} OUTPUT_VARIABLE again
+    ERROR_QUIET)
   string(REGEX REPLACE "[0-9]+\\.[0-9]+ ms" "ms" a "${output}")
   string(REGEX REPLACE "[0-9]+\\.[0-9]+ ms" "ms" b "${again}")
   if(NOT a STREQUAL b)

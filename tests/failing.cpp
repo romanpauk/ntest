@@ -118,6 +118,14 @@ NTEST_TF(Holder, "typed/fixture", T, int, double) {
   NTEST_CHECK_EQ(this->value, T(2));
 }
 
+// What --json escapes: a name and a failure's text with quotes, a
+// backslash and control characters, a note with a line break.
+NTEST("fail/json \"q\" \\ \t\x01") {
+  NTEST_INFO("line\nbreak");
+  const char *s = "a\tb";
+  NTEST_CHECK_STR_EQ(s, "x");
+}
+
 #if !defined(_WIN32)
 // Failures from several threads at once: each line whole.
 static void *failing(void *) {

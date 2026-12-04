@@ -26,6 +26,8 @@ __declspec(dllimport) int __stdcall QueryPerformanceFrequency(_LARGE_INTEGER *);
 __declspec(dllimport) void *__stdcall GetStdHandle(unsigned long);
 __declspec(dllimport) int __stdcall
 WriteFile(void *, const void *, unsigned long, unsigned long *, _OVERLAPPED *);
+__declspec(dllimport) int __stdcall ReadFile(void *, void *, unsigned long,
+                                             unsigned long *, _OVERLAPPED *);
 __declspec(dllimport) unsigned long __stdcall TlsAlloc(void);
 __declspec(dllimport) int __stdcall TlsFree(unsigned long);
 __declspec(dllimport) void *__stdcall TlsGetValue(unsigned long);
@@ -36,6 +38,7 @@ __declspec(dllimport) int __stdcall TlsSetValue(unsigned long, void *);
 } // namespace NTEST_ABI
 } // namespace ntest
 #elif !defined(NTEST_FREESTANDING)
+#include <errno.h>
 #include <time.h>
 #include <unistd.h>
 #endif
@@ -99,6 +102,14 @@ NTEST_OUTLINE uint64_t now_ns() {
   return static_cast<uint64_t>(time[0]) * 1000000000u +
          static_cast<uint64_t>(time[1]);
 }
+NTEST_OUTLINE long read(char *data, size_t size) {
+  long done;
+  do { // again when interrupted (-EINTR)
+    done = system_call(__NR_read, 0, reinterpret_cast<long>(data),
+                       static_cast<long>(size));
+  } while (done == -4);
+  return done < 0 ? -1 : done;
+}
 #elif defined(NTEST_FREESTANDING)
 NTEST_OUTLINE void write(int, const char *data, size_t size) {
   while (size > 0) {
@@ -114,6 +125,7 @@ NTEST_OUTLINE void write(int, const char *data, size_t size) {
   }
 }
 NTEST_OUTLINE uint64_t now_ns() { return ntest_now_ns ? ntest_now_ns() : 0; }
+NTEST_OUTLINE long read(char *, size_t) { return -1; }
 #elif defined(NTEST_WINDOWS)
 // To a standard handle (-11 output, -12 error): bytes as they are, to a
 // pipe, a file or a console.
@@ -142,6 +154,17 @@ NTEST_OUTLINE uint64_t now_ns() {
   const auto c = static_cast<uint64_t>(count), hz = static_cast<uint64_t>(f);
   return c / hz * 1000000000u + c % hz * 1000000000u / hz;
 }
+// Of the standard handle -10; a pipe's end fails (ERROR_BROKEN_PIPE): 0.
+NTEST_OUTLINE long read(char *data, size_t size) {
+  void *handle = win::GetStdHandle(static_cast<unsigned long>(-10));
+  const unsigned long part =
+      size < 0x40000000u ? static_cast<unsigned long>(size) : 0x40000000ul;
+  unsigned long done = 0;
+  if (win::ReadFile(handle, data, part, &done, nullptr) == 0) {
+    return 0;
+  }
+  return static_cast<long>(done);
+}
 #else
 NTEST_OUTLINE void write(int to, const char *data, size_t size) {
   while (size > 0) {
@@ -160,6 +183,13 @@ NTEST_OUTLINE uint64_t now_ns() {
   }
   return static_cast<uint64_t>(ts.tv_sec) * 1000000000u +
          static_cast<uint64_t>(ts.tv_nsec);
+}
+NTEST_OUTLINE long read(char *data, size_t size) {
+  ssize_t done;
+  do {
+    done = ::read(0, data, size);
+  } while (done < 0 && errno == EINTR);
+  return done < 0 ? -1 : static_cast<long>(done);
 }
 #endif
 

@@ -1,6 +1,6 @@
 // ntest: tests registered in static storage, selected by regular expression
-// and run by one call. No heap, no exceptions, no RTTI, no C++ library;
-// C++17, GCC and Clang. Header-only, or a static or shared library
+// or by name and run by one call. No heap, no exceptions, no RTTI, no C++
+// library; C++17, GCC and Clang. Header-only, or a static or shared library
 // (NTEST_LINKED: platform.hpp says what each holds). Linked, a test's unit
 // includes this, <stddef.h> and <stdint.h> only: the runner, the regex
 // engine, printing and the platform are the library's, compiled once.
@@ -124,14 +124,54 @@
 //   RUN NAME                  as a test starts
 //   PASSED NAME (0.012 ms)    as it ends: PASSED, FAILED or SKIPPED, timed
 //
+// JSON lines (--json): on standard output in place of all of the above, of
+// --list and of a run, an object a line, each written as it happens by one
+// write (of up to 2048 bytes; a test that crashes leaves those before it).
+// Strings are escaped (" and \ by \, control characters as \u00XX), their
+// other bytes as they are; FILE and LINE as __FILE__ and __LINE__ have them.
+//   {"ntest":1}               first: the version of these lines
+//   {"test":NAME,"file":FILE,"line":LINE}
+//                             --list: a test selected, at the use of its
+//                             macro (of a typed one, each type's at that)
+//   {"seed":N}                --shuffle's, before any test
+//   {"start":NAME,"file":FILE,"line":LINE}
+//                             a test starts
+//   {"failure":NAME,"file":FILE,"line":LINE,"text":TEXT,
+//    "notes":[{"file":FILE,"line":LINE,"text":TEXT},...]}
+//                             a failure: TEXT as its line's after "error: "
+//                             (NTEST_CHECK_EQ(a, b) failed: 1 vs 2), its
+//                             notes outermost first; NAME null outside a test
+//   {"end":NAME,"outcome":"passed","checks":N,"ns":N}
+//                             a test ended: "passed", "failed" or "skipped"
+//                             (and "why":WHY, of NTEST_SKIP), its checks, and
+//                             its time where there is a clock
+//   {"tests":N,"passed":N,"failed":N,"skipped":N,"checks":N,"ns":N}
+//                             last: the summary; "seed":N of --shuffle,
+//                             "stopped":true when --fail-fast stopped
+// With --repeat over 1, start, failure and end have "repetition":K (0, 1,
+// ...) after the place, or the name. A test with a start and no end did not
+// end (the program died in it); one without a start did not run. What a
+// test prints itself is not ntest's: a line that is no JSON object is not
+// one of these. Usage errors are text, on stderr, as without --json.
+//
 // Command line (ntest::run(argc, argv); NTEST_MAIN's main calls it)
 //   program [options] [REGEX...]
 //   REGEX             the tests whose name it matches, anywhere (a search:
 //                     ^ and $ anchor); of several, those any matches. None:
 //                     every test
 //   -x, --exclude REGEX  not the tests it matches; repeatable
+//   --run NAME        the test of exactly NAME (of a typed test NAME<TYPE>,
+//                     as --list prints it); repeatable. With REGEXes, the
+//                     tests either selects; --exclude takes them out too.
+//                     Tests run in their order, not --run's
+//   --run-stdin       as --run, of each line of standard input, to its end
+//                     (a \r before the \n dropped; an empty line names
+//                     none). Hosted, and freestanding on Linux by ntest's
+//                     own read; elsewhere an error
 //   --list            the names of the tests selected, one per line, in
 //                     their order, nothing else on stdout; exit 0
+//   --json            JSON lines (above) in place of the text, of --list
+//                     and of a run; -q and -v mean nothing then
 //   --repeat N        the selection N times (N >= 1)
 //   --shuffle[=SEED]  in an order of SEED (a decimal number; default from
 //                     the clock, or 1 without one), new for each
@@ -142,14 +182,18 @@
 //   -v, --verbose     a line as each test starts and ends, with its time
 //   -h, --help        the usage, on stdout; exit 0
 //   --                what follows are REGEXes, even ones starting with -
-// --exclude and --repeat take their value as the next argument or after =.
+// --exclude, --run and --repeat take their value as the next argument or
+// after =.
 // Exit 0 when every test selected passed or skipped, 1 when one failed; 2
 // on a usage error (a line naming it and the usage on stderr): an unknown
 // option, an option without its value, more than 32 REGEX or 32 --exclude,
-// a regex ntest does not take (where it is and why), two tests of one
-// name, and a selection of no test (none matches, or there is none) -- of
-// --list too, so that a misspelled REGEX is never a pass. With argc 0 or
-// argv nullptr (bare metal) every test runs, as with no argument.
+// a regex ntest does not take (where it is and why), a NAME of --run or
+// --run-stdin no test has ("no test named", on stderr, without the usage),
+// standard input --run-stdin cannot read, two tests of one name, and a
+// selection of no test (none matches, there is none, or standard input
+// named none) -- of --list too, so that a misspelled REGEX or NAME is never
+// a pass. With argc 0 or argv nullptr (bare metal) every test runs, as with
+// no argument.
 //
 // Regular expressions: an engine of ntest's own, which interprets the
 // pattern in place by backtracking, without allocation: characters, . (any),
@@ -163,8 +207,10 @@
 // ntest::regex_error and ntest::regex_search are the engine.
 //
 // Limits: a name (NAME<TYPE> whole) is matched, compared and printed by
-// its first 255 bytes; a failure of up to 2048 bytes is one write, a longer
-// one several. No heap: no other limit on tests, types or notes.
+// its first 255 bytes (--run's NAME too); a failure of up to 2048 bytes is
+// one write, a longer one several; of --json, its text and each note's cut
+// at 1024 bytes. No heap: no other limit on tests, types, notes or names
+// --run takes.
 #ifndef NTEST_TEST_HPP
 #define NTEST_TEST_HPP
 

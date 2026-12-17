@@ -232,6 +232,9 @@ if(NTEST_BUILD_TESTS)
 
     add_test(NAME example COMMAND ntest_example)
     add_test(NAME self COMMAND ntest_self)
+    add_test(NAME valued_list COMMAND ${expect}
+      OUT "^valued/values<1>\nvalued/values<2>\nvalued/values<3>\nvalued/bool<false>\nvalued/bool<true>\nvalued/fixture<10>\nvalued/fixture<20>\n$"
+      -- $<TARGET_FILE:ntest_self> --list valued/)
     add_test(NAME main COMMAND ${expect} OUT "^1 test, 1 passed, 0 failed"
       -- $<TARGET_FILE:ntest_main_tests>)
     # the example's undefined symbols and the library's
@@ -522,7 +525,7 @@ if(NTEST_BUILD_TESTS)
     ntest_program(ntest_freestanding tests/freestanding.cpp tests/self.cpp)
     target_link_libraries(ntest_freestanding PRIVATE ntest::ntest)
     add_test(NAME freestanding COMMAND ${expect}
-      OUT "^2[0-9] tests, 2[0-9] passed, 0 failed, 0 skipped"
+      OUT "^[0-9]+ tests, [0-9]+ passed, 0 failed, 0 skipped"
       -- $<TARGET_FILE:ntest_freestanding> -x fails)
     add_test(NAME freestanding_fails COMMAND ${expect} EXIT 1
       OUT "NTEST_CHECK_EQ\\(0.25, 0.5\\) failed: 0.25 vs 0.5 \\[test freestanding/fails\\]\nFAILED freestanding/fails\n1 test, 0 passed, 1 failed, 0 skipped, 1 check, [0-9.]+ ms\n$"
@@ -540,7 +543,7 @@ if(NTEST_BUILD_TESTS)
         -fno-stack-protector)
       target_link_options(ntest_freestanding_linux PRIVATE -nostdlib -static)
       add_test(NAME freestanding_linux COMMAND ${expect}
-        OUT "^2[0-9] tests, 2[0-9] passed, 0 failed, 0 skipped"
+        OUT "^[0-9]+ tests, [0-9]+ passed, 0 failed, 0 skipped"
         -- $<TARGET_FILE:ntest_freestanding_linux> -x fails)
       add_test(NAME freestanding_linux_fails COMMAND ${expect} EXIT 1
         OUT "NTEST_CHECK_EQ\\(0.25, 0.5\\) failed: 0.25 vs 0.5 \\[test freestanding_linux/fails\\]\nFAILED freestanding_linux/fails\n1 test, 0 passed, 1 failed, 0 skipped, 1 check, [0-9.]+ ms\n$"

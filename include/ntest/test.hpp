@@ -511,6 +511,26 @@ template <class Run, class... T> struct Typed {
   }
 };
 
+// NTEST_V's tests: one of each value, named NAME<VALUE>, Run::run<T, V>.
+template <class Run, class T, T... Values> struct Valued {
+  Case cases[sizeof...(Values)];
+  char names[sizeof...(Values)][256];
+  Value values[sizeof...(Values)];
+  Valued(const char *name, const char *file, int line,
+         bool (*guard)(void (*)()))
+      : cases{Case(name, file, line, &Run::template run<T, Values>, guard)...},
+        values{make(Values)...} {
+    for (int i = 0; i < static_cast<int>(sizeof...(Values)); ++i) {
+      Out out(names[i], sizeof names[i] - 1, 0);
+      out << name << '<';
+      out.value(values[i], false);
+      out << '>';
+      names[i][out.size] = '\0';
+      cases[i].name = names[i];
+    }
+  }
+};
+
 #if defined(__cpp_exceptions) || defined(_CPPUNWIND)
 // A test's call in its own unit, which has exceptions: false when it threw.
 static inline bool guarded(void (*function)()) {
@@ -580,6 +600,36 @@ static inline bool guarded(void (*function)()) {
   static ::ntest::detail::Typed<NTEST_CONCAT(id, _run), __VA_ARGS__>           \
       NTEST_CONCAT(id, _cases)(name, types, __FILE__, __LINE__, NTEST_GUARD);  \
   template <class T> void id<T>::ntest_body()
+
+#define NTEST_V(name, TYPE, ...)                                               \
+  NTEST_V_TYPED(name, TYPE, NTEST_ID, __VA_ARGS__)
+#define NTEST_V_TYPED(name, TYPE, id, ...)                                     \
+  namespace {                                                                  \
+  struct id {                                                                  \
+    template <class T, T V> static void run();                                 \
+  };                                                                           \
+  }                                                                            \
+  static ::ntest::detail::Valued<id, TYPE, __VA_ARGS__>                        \
+      NTEST_CONCAT(id, _cases)(name, __FILE__, __LINE__, NTEST_GUARD);         \
+  template <class T, T V> void id::run()
+
+#define NTEST_VF(base, name, TYPE, ...)                                        \
+  NTEST_VFIXED(base, name, TYPE, NTEST_ID, __VA_ARGS__)
+#define NTEST_VFIXED(base, name, TYPE, id, ...)                                \
+  namespace {                                                                  \
+  template <class T, T V> struct id : base {                                   \
+    id() : base(V) {}                                                          \
+    void ntest_body();                                                         \
+  };                                                                           \
+  struct NTEST_CONCAT(id, _run) {                                              \
+    template <class T, T V> static void run() {                                \
+      ::ntest::detail::fixture<id<T, V>>();                                    \
+    }                                                                          \
+  };                                                                           \
+  }                                                                            \
+  static ::ntest::detail::Valued<NTEST_CONCAT(id, _run), TYPE, __VA_ARGS__>    \
+      NTEST_CONCAT(id, _cases)(name, __FILE__, __LINE__, NTEST_GUARD);         \
+  template <class T, T V> void id<T, V>::ntest_body()
 
 // The checks: COND (parenthesized), what the failure line says, and what
 // follows a failure (return, for NTEST_REQUIRE).

@@ -35,6 +35,8 @@ SKIPPED skip/plain: not here
 | `NTEST_F(FIXTURE, NAME) { ... }` | the body a member of a struct derived from `FIXTURE` (default-constructible): its members in scope, a fresh one per run, constructor the set-up, destructor the tear-down |
 | `NTEST_T(NAME, T, TYPE...) { ... }` | the body a template over `T`, a test per type named `NAME<TYPE>` (types may hold commas: `Pair<int, long>`) |
 | `NTEST_TF(FIXTURE, NAME, T, TYPE...) { ... }` | both: `FIXTURE` a class template, the body a member of a struct derived from `FIXTURE<T>` |
+| `NTEST_V(NAME, T, VALUE...) { ... }` | value-parameterized: a test per `VALUE`, named `NAME<VALUE>`; the body is a template with `T` and `V` in scope |
+| `NTEST_VF(FIXTURE, NAME, T, VALUE...) { ... }` | a plain `FIXTURE` constructed from each `VALUE`, its members in scope, and `V` in scope |
 | `NTEST_CHECK(COND)` | a failure when false; the test goes on |
 | `NTEST_CHECK_EQ(A, B)`, `_NE` `_LT` `_LE` `_GT` `_GE` | compared with their operator, each evaluated once; a failure prints both values |
 | `NTEST_CHECK_STR_EQ(A, B)`, `_STR_NE` | C strings by content, `nullptr`-safe |

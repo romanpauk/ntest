@@ -1,3 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+
 # ntest used by another project (tests/consumer), a ctest test by cmake -P:
 # by add_subdirectory and by FetchContent, header-only and static, it
 # installs nothing of ntest, has no target of ntest's tests or example,

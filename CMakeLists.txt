@@ -315,7 +315,11 @@ if(NTEST_BUILD_TESTS)
     add_test(NAME failing_run_none COMMAND ${expect} EXIT 2
       ERR "^ntest: --run needs a NAME\nusage: " ${failing} --run)
     set(names ${CMAKE_CURRENT_BINARY_DIR}/names)
-    file(WRITE ${names}.txt "pass/one\r\n\ntyped/size<Pair<int, long long>>\nskip/plain")
+    if(WIN32)
+      file(WRITE ${names}.txt "pass/one\n\ntyped/size<Pair<int, long long>>\nskip/plain")
+    else()
+      file(WRITE ${names}.txt "pass/one\r\n\ntyped/size<Pair<int, long long>>\nskip/plain")
+    endif()
     file(WRITE ${names}_unknown.txt "pass/one\nnosuch\n")
     file(WRITE ${names}_empty.txt "")
     add_test(NAME failing_run_stdin COMMAND ${expect} EXIT 1 IN ${names}.txt

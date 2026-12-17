@@ -50,6 +50,8 @@ NTEST_IMPL Running running = {};
 template <class T> inline T load(const T &x) {
 #if defined(NTEST_FREESTANDING)
   return x;
+#elif defined(_MSC_VER)
+  return *static_cast<const volatile T *>(&x);
 #else
   return __atomic_load_n(&x, __ATOMIC_RELAXED);
 #endif
@@ -57,17 +59,13 @@ template <class T> inline T load(const T &x) {
 template <class T> inline void store(T &x, T value) {
 #if defined(NTEST_FREESTANDING)
   x = value;
+#elif defined(_MSC_VER)
+  *static_cast<volatile T *>(&x) = value;
 #else
   __atomic_store_n(&x, value, __ATOMIC_RELAXED);
 #endif
 }
-NTEST_IMPL void count(size_t &x) {
-#if defined(NTEST_FREESTANDING)
-  ++x;
-#else
-  __atomic_fetch_add(&x, 1, __ATOMIC_RELAXED);
-#endif
-}
+NTEST_IMPL void count(size_t &x) { increment(x); }
 
 NTEST_IMPL bool equal(const char *a, const char *b) {
   while (*a != '\0' && *a == *b) {

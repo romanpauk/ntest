@@ -2,11 +2,12 @@
 
 A small C++17 test library: tests registered in static storage, selected by
 regular expression or by name, run by one call. No heap, exceptions, RTTI or
-C++ library; GCC and Clang (and MinGW-w64 for Windows); hosted, or freestanding
-down to bare metal. Header-only, or a static or shared library, in which
-case a test's unit includes one small header and `<stddef.h>` and
-`<stdint.h>`, and compiles about as fast as a unit without it. The sibling of
-[nbench](https://github.com/romanpauk/nbench), and built the same way.
+C++ library; GCC and Clang (Linux and MinGW-w64 on Windows), and MSVC on hosted
+Windows; hosted, or freestanding down to bare metal. Header-only, or a static
+or shared library, in which case a test's unit includes one small header and
+`<stddef.h>` and `<stdint.h>`, and compiles about as fast as a unit without it.
+The sibling of [nbench](https://github.com/romanpauk/nbench), and built the
+same way.
 
 ```cpp
 #include <ntest/test.hpp>

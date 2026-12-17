@@ -39,6 +39,20 @@ if(NTEST_FREESTANDING AND ntest_form STREQUAL "shared")
     "static ntest, not a shared one: NTEST_HEADER_ONLY=ON, or "
     "BUILD_SHARED_LIBS=OFF")
 endif()
+if(MSVC AND NTEST_FREESTANDING)
+  message(FATAL_ERROR "ntest: NTEST_FREESTANDING is supported with GCC and "
+    "Clang only (Windows MSVC is hosted)")
+endif()
+
+# The compilers' flags for a library without exceptions or RTTI, and for
+# the tests' warnings.
+if(MSVC)
+  set(ntest_no_exceptions /EHs-c- /GR-)
+  set(ntest_warnings /W4 /WX /wd4127 /wd4702 /utf-8 /Zc:preprocessor)
+else()
+  set(ntest_no_exceptions -fno-exceptions -fno-rtti)
+  set(ntest_warnings -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+endif()
 
 option(NTEST_BUILD_TESTS "Build the example and ntest's own tests"
   ${ntest_top})
@@ -65,7 +79,7 @@ else()
   set(ntest_scope PUBLIC)
   set_target_properties(ntest_ntest PROPERTIES OUTPUT_NAME ntest)
   target_compile_definitions(ntest_ntest PUBLIC NTEST_LINKED)
-  target_compile_options(ntest_ntest PRIVATE -fno-exceptions -fno-rtti)
+  target_compile_options(ntest_ntest PRIVATE ${ntest_no_exceptions})
 endif()
 set_target_properties(ntest_ntest PROPERTIES EXPORT_NAME ntest)
 if(NTEST_INSTALL)
@@ -80,14 +94,18 @@ endif()
 target_compile_features(ntest_ntest ${ntest_scope} cxx_std_17)
 if(ntest_form STREQUAL "shared")
   target_compile_definitions(ntest_ntest PUBLIC NTEST_SHARED)
-  set_target_properties(ntest_ntest PROPERTIES CXX_VISIBILITY_PRESET hidden
-    VISIBILITY_INLINES_HIDDEN ON)
-  include(CheckCXXSourceCompiles)
-  set(CMAKE_REQUIRED_LINK_OPTIONS -nostdlib++)
-  check_cxx_source_compiles("int main() { return 0; }" NTEST_HAVE_NOSTDLIBXX)
-  unset(CMAKE_REQUIRED_LINK_OPTIONS)
-  if(NTEST_HAVE_NOSTDLIBXX)
-    target_link_options(ntest_ntest PRIVATE -nostdlib++)
+  if(MSVC)
+    # __declspec(dllexport/dllimport), in platform.hpp.
+  else()
+    set_target_properties(ntest_ntest PROPERTIES CXX_VISIBILITY_PRESET hidden
+      VISIBILITY_INLINES_HIDDEN ON)
+    include(CheckCXXSourceCompiles)
+    set(CMAKE_REQUIRED_LINK_OPTIONS -nostdlib++)
+    check_cxx_source_compiles("int main() { return 0; }" NTEST_HAVE_NOSTDLIBXX)
+    unset(CMAKE_REQUIRED_LINK_OPTIONS)
+    if(NTEST_HAVE_NOSTDLIBXX)
+      target_link_options(ntest_ntest PRIVATE -nostdlib++)
+    endif()
   endif()
 endif()
 if(NTEST_FREESTANDING)
@@ -102,7 +120,7 @@ add_library(ntest::ntest ALIAS ntest_ntest)
 # ntest::main: main (NTEST_MAIN), for a program of tests without one.
 add_library(ntest_main STATIC ${ntest_exclude} src/main.cpp)
 target_link_libraries(ntest_main PUBLIC ntest_ntest)
-target_compile_options(ntest_main PRIVATE -fno-exceptions -fno-rtti)
+target_compile_options(ntest_main PRIVATE ${ntest_no_exceptions})
 if(NTEST_FREESTANDING)
   target_compile_options(ntest_main PRIVATE -fno-stack-protector)
 endif()
@@ -134,8 +152,13 @@ endif()
 
 if(NTEST_BUILD_TESTS)
   enable_testing()
-  set(strict -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wconversion
-    -Wshadow -Werror)
+  set(gnu_strict -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic
+    -Wconversion -Wshadow -Werror)
+  if(MSVC)
+    set(strict ${ntest_no_exceptions} ${ntest_warnings})
+  else()
+    set(strict ${gnu_strict})
+  endif()
   set(expect ${CMAKE_COMMAND} -P ${PROJECT_SOURCE_DIR}/tests/expect.cmake)
   set(symbols ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DOBJDUMP=${CMAKE_OBJDUMP}
     -P ${PROJECT_SOURCE_DIR}/tests/symbols.cmake)
@@ -153,12 +176,14 @@ if(NTEST_BUILD_TESTS)
     set(library $<TARGET_FILE:ntest_ntest>)
   endif()
 
-  # A program of tests: strict, and linked without the C++ library, which
-  # proves ntest needs none of it.
+  # A program of tests: strict, and, with GCC or Clang, linked without the
+  # C++ library, which proves ntest needs none of it.
   function(ntest_program name)
     add_executable(${name} ${ARGN})
     target_compile_options(${name} PRIVATE ${strict})
-    target_link_options(${name} PRIVATE -nostdlib++)
+    if(NOT MSVC)
+      target_link_options(${name} PRIVATE -nostdlib++)
+    endif()
   endfunction()
 
   if(NOT NTEST_FREESTANDING)
@@ -176,20 +201,37 @@ if(NTEST_BUILD_TESTS)
     # with exceptions, and the C++ runtime they need
     add_executable(ntest_exceptions tests/exceptions.cpp)
     target_link_libraries(ntest_exceptions PRIVATE ntest::ntest)
-    target_compile_options(ntest_exceptions PRIVATE -fexceptions -Wall
-      -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+    if(MSVC)
+      target_compile_options(ntest_exceptions PRIVATE /EHsc ${ntest_warnings})
+    else()
+      target_compile_options(ntest_exceptions PRIVATE -fexceptions -Wall
+        -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+    endif()
 
     add_test(NAME example COMMAND ntest_example)
     add_test(NAME self COMMAND ntest_self)
     add_test(NAME main COMMAND ${expect} OUT "^1 test, 1 passed, 0 failed"
       -- $<TARGET_FILE:ntest_main_tests>)
     # the example's undefined symbols and the library's
-    add_test(NAME symbols COMMAND ${symbols} $<TARGET_FILE:ntest_example>
-      ${library})
+    if(NOT MSVC)
+      add_test(NAME symbols COMMAND ${symbols} $<TARGET_FILE:ntest_example>
+        ${library})
+    endif()
+    if(MSVC)
+      # tests/windows.cpp after <windows.h> too, _WIN32 its declarations.
+      foreach(name before after)
+        add_library(ntest_windows_${name} OBJECT tests/windows.cpp)
+        target_include_directories(ntest_windows_${name} PRIVATE
+          ${PROJECT_SOURCE_DIR}/include)
+        target_compile_features(ntest_windows_${name} PRIVATE cxx_std_17)
+        target_compile_options(ntest_windows_${name} PRIVATE ${strict})
+      endforeach()
+      target_compile_options(ntest_windows_after PRIVATE /FIwindows.h)
+    endif()
 
     # Failures, one line each, as test.hpp specifies them.
     set(failing -- $<TARGET_FILE:ntest_failing>)
-    set(at "[^\n]*tests/failing.cpp:[0-9]+: error: ")
+    set(at "[^\n]*tests[/\\\\]failing.cpp:[0-9]+: error: ")
     if(WIN32)
       set(failing_summary "24 tests, 8 passed, 14 failed, 2 skipped")
     else()
@@ -335,7 +377,7 @@ if(NTEST_BUILD_TESTS)
     # NAME and TEXT of the escaped test (fail/json)
     function(ntest_json var)
       list(JOIN ARGN "\n" lines)
-      string(REPLACE "FILE" [=["file":"[^"]*tests/failing.cpp"]=] lines
+      string(REPLACE "FILE" [=["file":"[^"]*tests[^"]*failing.cpp"]=] lines
         "${lines}")
       string(REPLACE "NS" [=["ns":[0-9]+]=] lines "${lines}")
       string(REPLACE "NAME" [=["fail/json \\"q\\" \\\\ \\u0009\\u0001"]=]
@@ -428,7 +470,7 @@ if(NTEST_BUILD_TESTS)
       add_test(NAME abi_tag COMMAND ${CMAKE_COMMAND} --build
         ${CMAKE_BINARY_DIR} --target ntest_abi_mismatch --config $<CONFIG>)
       set_tests_properties(abi_tag PROPERTIES PASS_REGULAR_EXPRESSION
-        "undefined (reference to|symbol).*v[0-9]+_linked_freestanding")
+        "(undefined (reference to|symbol)|unresolved external symbol).*v[0-9]+_linked_freestanding")
     endif()
 
     # Used by another project: header-only and static, by add_subdirectory
@@ -437,6 +479,7 @@ if(NTEST_BUILD_TESTS)
       add_test(NAME consumer COMMAND ${CMAKE_COMMAND}
         -DSOURCE=${PROJECT_SOURCE_DIR} -DBINARY=${CMAKE_BINARY_DIR}/consumer
         -DGENERATOR=${CMAKE_GENERATOR} -DCXX=${CMAKE_CXX_COMPILER}
+        -DCONFIG=$<CONFIG> -DPLATFORM=${CMAKE_GENERATOR_PLATFORM}
         -P ${PROJECT_SOURCE_DIR}/tests/consumer.cmake)
     endif()
   else()
@@ -519,7 +562,7 @@ $]=]
   # (-include windows.h), as is the example. The test `windows` checks
   # them, and runs them where this host runs Windows programs (WSL's
   # interop, Wine), else is skipped.
-  if(NOT NTEST_FREESTANDING)
+  if(NOT MSVC AND NOT NTEST_FREESTANDING)
     find_program(NTEST_MINGW_CXX x86_64-w64-mingw32-g++)
     find_program(NTEST_MINGW_NM x86_64-w64-mingw32-nm)
     find_program(NTEST_MINGW_OBJDUMP x86_64-w64-mingw32-objdump)
@@ -532,7 +575,7 @@ $]=]
     string(TOUPPER "${CMAKE_BUILD_TYPE}" type)
     separate_arguments(optimize UNIX_COMMAND
       "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${type}}")
-    set(windows_flags -std=c++17 ${optimize} ${strict}
+    set(windows_flags -std=c++17 ${optimize} ${gnu_strict}
       -I${PROJECT_SOURCE_DIR}/include)
     set(windows ${CMAKE_CURRENT_BINARY_DIR}/windows)
     set(windows_library)

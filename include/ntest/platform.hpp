@@ -32,13 +32,14 @@
 // tests/freestanding.cpp is such a program, with the hooks;
 // tests/freestanding_linux.cpp one without, nor the C library.
 //
-// Windows (_WIN32: MinGW-w64's GCC or Clang) by Win32 alone, without
-// <windows.h>: the few functions are declared in detail/platform_impl.hpp,
-// with the types and attributes <windows.h> gives them, so that a program
-// may include it before or after.
+// Windows (_WIN32: MinGW-w64's GCC or Clang, or MSVC) by Win32 alone,
+// without <windows.h>: the few functions are declared in
+// detail/platform_impl.hpp, with the types and attributes <windows.h> gives
+// them, so that a program may include it before or after.
 //
-// GCC and Clang only: the headers use asm volatile, __atomic builtins,
-// __underlying_type and __attribute__((weak)).
+// GCC and Clang are supported for every form, freestanding included; MSVC is
+// supported for hosted Windows only (freestanding, its raw system calls and
+// weak hooks remain GCC/Clang, on Linux).
 //
 // Nothing here allocates, throws or uses RTTI.
 #ifndef NTEST_PLATFORM_HPP
@@ -46,6 +47,10 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
 
 // NTEST_RAW_SYSCALLS: Linux on x86_64 (not x32), aarch64 or riscv64, whose
 // system calls ntest makes by the instruction itself; not with
@@ -83,7 +88,11 @@
 // definitions call, and their variables.
 #if !defined(NTEST_LINKED)
 #define NTEST_API
+#if defined(_MSC_VER)
+#define NTEST_OUTLINE __declspec(noinline) inline
+#else
 #define NTEST_OUTLINE __attribute__((noinline)) inline
+#endif
 #define NTEST_IMPL inline
 #else
 #if defined(NTEST_SHARED) && defined(_WIN32) && defined(NTEST_BUILDING)
@@ -123,14 +132,18 @@
 #define NTEST_ABI_JOIN(n, f, h) NTEST_ABI_JOIN2(n, f, h)
 #define NTEST_ABI NTEST_ABI_JOIN(NTEST_VERSION, NTEST_ABI_FORM, NTEST_ABI_HOST)
 
+#if defined(__GNUC__) || defined(__clang__)
+#define NTEST_WEAK __attribute__((weak))
+#else
+#define NTEST_WEAK
+#endif
 #if defined(NTEST_FREESTANDING_LINUX)
 // The program's, where it has them; else the system calls.
-extern "C" long ntest_write(const void *data, unsigned long size)
-    __attribute__((weak));
-extern "C" uint64_t ntest_now_ns(void) __attribute__((weak));
+extern "C" long ntest_write(const void *data, unsigned long size) NTEST_WEAK;
+extern "C" uint64_t ntest_now_ns(void) NTEST_WEAK;
 #elif defined(NTEST_FREESTANDING)
 extern "C" long ntest_write(const void *data, unsigned long size);
-extern "C" uint64_t ntest_now_ns(void) __attribute__((weak));
+extern "C" uint64_t ntest_now_ns(void) NTEST_WEAK;
 #endif
 
 namespace ntest {

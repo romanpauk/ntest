@@ -464,6 +464,22 @@ NTEST_TF(Holder, "typed/fixture", T, int, Pair<char, char>) {
   this->value = T{};
 }
 
+NTEST_V("valued/values", int, 1, 2, 3) {
+  NTEST_CHECK(V >= 1 && V <= 3);
+}
+
+NTEST_V("valued/bool", bool, false, true) {
+  NTEST_CHECK(V == false || V == true);
+}
+
+struct ValuedFixture {
+  explicit ValuedFixture(int v) : offset(v) {}
+  int offset;
+};
+NTEST_VF(ValuedFixture, "valued/fixture", int, 10, 20) {
+  NTEST_CHECK_EQ(offset, V);
+}
+
 #if !defined(NTEST_FREESTANDING) && !defined(_WIN32)
 // Checks from the threads of a test.
 static void *checker(void *) {

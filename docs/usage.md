@@ -1,0 +1,101 @@
+# Using ntest
+
+`examples/minimal/test.cpp` is a whole program. A session with the example
+and the failing test program:
+
+```
+$ ./ntest_example
+8 tests, 8 passed, 0 failed, 0 skipped, 114 checks, 0.001 ms
+$ ./ntest_example --list ring/wrap
+ring/wrap<int>
+ring/wrap<uint8_t>
+ring/wrap<double>
+$ ./ntest_example 'ring/wrap<int>' -v
+RUN ring/wrap<int>
+PASSED ring/wrap<int> (0.000 ms)
+1 test, 1 passed, 0 failed, 0 skipped, 31 checks, 0.004 ms
+$ ./ntest_failing fail/eq fail/info skip/plain     # FILE as __FILE__ has it
+tests/failing.cpp:50: error: NTEST_CHECK_EQ(a, b) failed: 1 vs 2 [test fail/eq]
+FAILED fail/eq
+tests/failing.cpp:83: error: NTEST_CHECK_NE(i, 2) failed: 2 vs 2 [test fail/info]
+tests/failing.cpp:80: note: outer
+tests/failing.cpp:82: note: i=2 half 1
+tests/failing.cpp:85: error: NTEST_CHECK(false) failed [test fail/info]
+tests/failing.cpp:80: note: outer
+FAILED fail/info
+SKIPPED skip/plain: not here
+3 tests, 0 passed, 2 failed, 1 skipped, 6 checks, 0.012 ms
+```
+
+## API
+
+| | |
+|---|---|
+| `NTEST(NAME) { ... }` | a test; `NAME` any C string, `/` groups by custom |
+| `NTEST_F(FIXTURE, NAME) { ... }` | the body a member of a struct derived from `FIXTURE` (default-constructible): its members in scope, a fresh one per run, constructor the set-up, destructor the tear-down |
+| `NTEST_T(NAME, T, TYPE...) { ... }` | the body a template over `T`, a test per type named `NAME<TYPE>` (types may hold commas: `Pair<int, long>`) |
+| `NTEST_TF(FIXTURE, NAME, T, TYPE...) { ... }` | both: `FIXTURE` a class template, the body a member of a struct derived from `FIXTURE<T>` |
+| `NTEST_CHECK(COND)` | a failure when false; the test goes on |
+| `NTEST_CHECK_EQ(A, B)`, `_NE` `_LT` `_LE` `_GT` `_GE` | compared with their operator, each evaluated once; a failure prints both values |
+| `NTEST_CHECK_STR_EQ(A, B)`, `_STR_NE` | C strings by content, `nullptr`-safe |
+| `NTEST_REQUIRE...` | each of the above, which on failure returns from the function |
+| `NTEST_FAIL(TEXT)`, `NTEST_SKIP(WHY)` | fail, or skip, and return |
+| `NTEST_INFO(VALUE...)` | a note of the values, printed with this thread's failures while in scope |
+| `NTEST_CHECK_THROWS(EXPR)`, `_THROWS_AS(EXPR, TYPE)`, `_NOTHROW(EXPR)` | with exceptions only (and their `NTEST_REQUIRE_` forms); a test that throws then fails with "uncaught exception" |
+| `NTEST_MAIN()` | `main`, which calls `ntest::run(argc, argv)`; or link `ntest::main` |
+| `ntest::regex_error(p)`, `ntest::regex_search(p, text)` | the regex engine |
+
+Values print as their kind: `bool`, `'c'`, integers of every width, enums by
+their underlying integer, `0.1f` and `0.1` (the shortest digits that read
+back as the same value; `nan`, `inf`), pointers in hex, `nullptr`, C strings
+quoted and escaped, a type with `data()` and `size()` of `char` as a string,
+others as `{?}`; a type of yours by an `ntest_print` in its namespace:
+
+```cpp
+namespace geo {
+inline void ntest_print(ntest::Out &out, const Point &p) {
+  out << "{" << p.x << ", " << p.y << "}";   // C strings and chars as they are
+}
+}
+```
+
+Checks in a fixture's constructor and destructor count toward the test. If
+the constructor fails or skips (`NTEST_FAIL` and `NTEST_SKIP` return from it),
+the body does not run; the destructor runs after the body regardless. A typed
+fixture's members are in a dependent base:
+
+```cpp
+template <class T> struct Store { T value{}; };
+NTEST_TF(Store, "store/zero", T, int, double) {
+  NTEST_CHECK_EQ(this->value, T{});     // this->value, not value
+}
+```
+
+Tests run in registration order: as written within a file, and in link order
+across files (both GCC and Clang run static constructors in order). Each
+macro uses its line number to name its static object, so two tests on the same
+line collide. Checks can be called from other threads while a test runs:
+counters are atomic, and each failure message (up to 2 KiB) is written in one
+write.
+
+## CTest
+
+A program of tests is one test:
+
+```cmake
+add_test(NAME tests COMMAND tests)
+```
+
+or a test per group, by regex, each failing on its own:
+
+```cmake
+foreach(group parse ring text)
+  add_test(NAME ${group} COMMAND tests "^${group}/")
+endforeach()
+```
+
+A selection that matches nothing exits 2, so a renamed group fails its test
+rather than passing empty.
+
+See [Command line](command-line.md) for selection and exit statuses, and
+[Building ntest](building.md) for adding ntest to a project.

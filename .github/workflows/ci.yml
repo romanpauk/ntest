@@ -1,5 +1,5 @@
 # ntest's own checks: every form of the library (header-only, static, shared,
-# freestanding, freestanding static), by GCC 15/16 and Clang 20/22 on Ubuntu
+# freestanding, freestanding static), by GCC 14/15 and Clang 20/22 on Ubuntu
 # 26.04 x86_64 and arm64, with MinGW-w64's GCC and Clang on Windows, and by
 # MSVC (Visual Studio 2022 and 2026, x64) on Windows. Each build tree's tests check
 # the form the options choose; the header-only tree also checks ntest used by
@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        compiler: [g++-15, g++-16, clang++-20, clang++-22]
+        compiler: [g++-14, g++-15, clang++-20, clang++-22]
         form: [header, static, shared, freestanding, freestanding-static]
         include:
           - form: header
@@ -52,7 +52,7 @@ jobs:
         run: |
           if ! command -v ${{ matrix.compiler }} >/dev/null; then
             sudo apt-get update
-            sudo apt-get install -y ${{ matrix.compiler }}
+            sudo apt-get install -y --no-install-recommends ${{ matrix.compiler }}
           fi
           if ! command -v ninja >/dev/null; then
             sudo apt-get install -y ninja-build
@@ -85,7 +85,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        compiler: [g++-15, g++-16, clang++-20, clang++-22]
+        compiler: [g++-14, g++-15, clang++-20, clang++-22]
         form: [header, static, shared, freestanding, freestanding-static]
         include:
           - form: header
@@ -105,7 +105,7 @@ jobs:
         run: |
           if ! command -v ${{ matrix.compiler }} >/dev/null; then
             sudo apt-get update
-            sudo apt-get install -y ${{ matrix.compiler }}
+            sudo apt-get install -y --no-install-recommends ${{ matrix.compiler }}
           fi
           if ! command -v ninja >/dev/null; then
             sudo apt-get install -y ninja-build

@@ -7,7 +7,7 @@ cmake --build build/header && ctest --test-dir build/header
 
 Each build tree tests only the form selected by its options. CI
 (`.github/workflows/ci.yml`) builds one tree per form (header-only, static,
-shared, freestanding, freestanding static) with GCC 15/16 and Clang 20/22 on
+shared, freestanding, freestanding static) with GCC 14/15 and Clang 20/22 on
 Ubuntu 26.04 x86_64 and arm64, with MinGW-w64 GCC and Clang on Windows, and
 with MSVC
 (Visual Studio 2022 and 2026, x64; hosted header-only, static and shared). GCC

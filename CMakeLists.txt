@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 project(ntest VERSION 0.1.0 LANGUAGES CXX)
 
+include(${PROJECT_SOURCE_DIR}/cmake/ntest.cmake)
+
 # The tests' library (include/ntest), linked to a program of tests.
 # ntest::ntest is it, of the form the options choose: header-only
 # (NTEST_HEADER_ONLY, the default) or a library, static or, with
@@ -147,6 +149,8 @@ if(NTEST_INSTALL)
     COMPATIBILITY SameMinorVersion ${ntest_arch_independent})
   install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ntest-config.cmake
     ${CMAKE_CURRENT_BINARY_DIR}/ntest-config-version.cmake
+    ${PROJECT_SOURCE_DIR}/cmake/ntest.cmake
+    ${PROJECT_SOURCE_DIR}/cmake/ntest-discover-tests.cmake
     DESTINATION ${ntest_cmake})
 endif()
 
@@ -193,11 +197,17 @@ if(NTEST_BUILD_TESTS)
     ntest_program(ntest_main_tests tests/no_main.cpp)
     ntest_program(ntest_failing tests/failing.cpp)
     ntest_program(ntest_duplicate tests/duplicate.cpp)
+    ntest_program(ntest_discover tests/discover.cpp)
     target_link_libraries(ntest_example PRIVATE ntest::ntest)
     target_link_libraries(ntest_self PRIVATE ntest::main Threads::Threads)
     target_link_libraries(ntest_main_tests PRIVATE ntest::main)
     target_link_libraries(ntest_failing PRIVATE ntest::ntest Threads::Threads)
     target_link_libraries(ntest_duplicate PRIVATE ntest::ntest)
+    target_link_libraries(ntest_discover PRIVATE ntest::main)
+    ntest_discover_tests(ntest_discover PROPERTIES LABELS discover)
+    add_test(NAME discover_selftest COMMAND ${CMAKE_COMMAND}
+      -DCTEST=${CMAKE_CTEST_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR}
+      -P ${PROJECT_SOURCE_DIR}/tests/discover_check.cmake)
     # with exceptions, and the C++ runtime they need
     add_executable(ntest_exceptions tests/exceptions.cpp)
     target_link_libraries(ntest_exceptions PRIVATE ntest::ntest)

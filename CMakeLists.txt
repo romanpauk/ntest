@@ -198,6 +198,10 @@ if(NTEST_BUILD_TESTS)
     ntest_program(ntest_failing tests/failing.cpp)
     ntest_program(ntest_duplicate tests/duplicate.cpp)
     ntest_program(ntest_discover tests/discover.cpp)
+    if(UNIX)
+      ntest_program(ntest_death tests/death.cpp)
+      ntest_program(ntest_death_failing tests/death_failing.cpp)
+    endif()
     target_link_libraries(ntest_example PRIVATE ntest::ntest)
     target_link_libraries(ntest_self PRIVATE ntest::main Threads::Threads)
     target_link_libraries(ntest_main_tests PRIVATE ntest::main)
@@ -208,6 +212,14 @@ if(NTEST_BUILD_TESTS)
     add_test(NAME discover_selftest COMMAND ${CMAKE_COMMAND}
       -DCTEST=${CMAKE_CTEST_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR}
       -P ${PROJECT_SOURCE_DIR}/tests/discover_check.cmake)
+    if(UNIX)
+      target_link_libraries(ntest_death PRIVATE ntest::main)
+      target_link_libraries(ntest_death_failing PRIVATE ntest::main)
+      add_test(NAME death COMMAND ntest_death)
+      add_test(NAME failing_death COMMAND ${expect} EXIT 1
+        OUT "death test: child exited with code 0 \\[test fail/death\\]\nFAILED fail/death\n1 test, 0 passed, 1 failed"
+        -- $<TARGET_FILE:ntest_death_failing>)
+    endif()
     # with exceptions, and the C++ runtime they need
     add_executable(ntest_exceptions tests/exceptions.cpp)
     target_link_libraries(ntest_exceptions PRIVATE ntest::ntest)

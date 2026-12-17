@@ -123,5 +123,29 @@ listing run (default 5 seconds). Until the target is built, CTest reports
 A selection that matches nothing exits 2, so a renamed group fails its test
 rather than passing empty.
 
+## Death tests
+
+On a hosted POSIX system, `<ntest/death.hpp>` adds death checks: the statement
+runs in a forked child, its standard error is captured, and the check verifies
+how it ended and that the output matches a regular expression (empty matches
+anything).
+
+```cpp
+#include <ntest/death.hpp>
+
+NTEST("parse/abort") {
+  NTEST_EXPECT_DEATH(parse_or_abort(bad_input), "unexpected token");
+}
+NTEST("exit/status") {
+  NTEST_EXPECT_EXIT(exit_with(42), ntest::death::exited(42), "");
+}
+NTEST("signal") {
+  NTEST_EXPECT_EXIT(raise(SIGSEGV), ntest::death::killed(SIGSEGV), "");
+}
+```
+
+`ntest::death::died()` is the default outcome: a signal or a non-zero exit.
+The header is not available on Windows or in a freestanding program.
+
 See [Command line](command-line.md) for selection and exit statuses, and
 [Building ntest](building.md) for adding ntest to a project.

@@ -199,6 +199,7 @@ jobs:
         with:
           msystem: ${{ matrix.msystem }}
           update: true
+          cache: false # matrix jobs would race to save the same package cache
           install: ${{ matrix.packages }}
 
       - name: Build and test

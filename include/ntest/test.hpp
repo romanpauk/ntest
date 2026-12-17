@@ -474,6 +474,23 @@ template <class... T> struct Info {
       : values{make(x)...}, note(at, on, values, sizeof...(T)) {}
 };
 
+// A failure whose message values print as a note, only when it fails. The
+// array is non-empty: the _MSG macros require at least one value.
+template <class... T>
+void fail_message(const char *file, int line, const char *what,
+                  const T &...x) {
+  Value values[sizeof...(T)] = {make(x)...};
+  Note note(file, line, values, sizeof...(T));
+  fail(file, line, what);
+}
+template <class A, class B, class... T>
+void fail_comparison_message(const char *file, int line, const char *what,
+                             const A &a, const B &b, const T &...x) {
+  Value values[sizeof...(T)] = {make(x)...};
+  Note note(file, line, values, sizeof...(T));
+  fail(file, line, what, make(a), make(b));
+}
+
 // NTEST_F's call: the fixture, then the body unless it failed or skipped.
 template <class Test> void fixture() {
   Test test;
@@ -633,6 +650,76 @@ static inline bool guarded(void (*function)()) {
   NTEST_STRING("NTEST_REQUIRE_STR_EQ", true, a, b, return)
 #define NTEST_REQUIRE_STR_NE(a, b)                                             \
   NTEST_STRING("NTEST_REQUIRE_STR_NE", false, a, b, return)
+
+#define NTEST_CHECK_MSG(cond, ...)                                             \
+  do {                                                                         \
+    if (cond) {                                                                \
+      ::ntest::detail::passed();                                               \
+    } else {                                                                   \
+      ::ntest::detail::fail_message(__FILE__, __LINE__,                        \
+                                    "NTEST_CHECK_MSG(" #cond ") failed",       \
+                                    __VA_ARGS__);                              \
+    }                                                                          \
+  } while (0)
+#define NTEST_REQUIRE_MSG(cond, ...)                                           \
+  do {                                                                         \
+    if (cond) {                                                                \
+      ::ntest::detail::passed();                                               \
+    } else {                                                                   \
+      ::ntest::detail::fail_message(__FILE__, __LINE__,                        \
+                                    "NTEST_REQUIRE_MSG(" #cond ") failed",     \
+                                    __VA_ARGS__);                              \
+      return;                                                                  \
+    }                                                                          \
+  } while (0)
+#define NTEST_COMPARE_MSG(macro, op, a, b, then, ...)                          \
+  do {                                                                         \
+    const auto &ntest_a = (a);                                                 \
+    const auto &ntest_b = (b);                                                 \
+    if (ntest_a op ntest_b) {                                                  \
+      ::ntest::detail::passed();                                               \
+    } else {                                                                   \
+      ::ntest::detail::fail_comparison_message(                                \
+          __FILE__, __LINE__, macro "(" #a ", " #b ") failed", ntest_a,        \
+          ntest_b, __VA_ARGS__);                                               \
+      then;                                                                    \
+    }                                                                          \
+  } while (0)
+#define NTEST_CHECK_EQ_MSG(a, b, ...)                                          \
+  NTEST_COMPARE_MSG("NTEST_CHECK_EQ_MSG", ==, a, b, , __VA_ARGS__)
+#define NTEST_CHECK_NE_MSG(a, b, ...)                                          \
+  NTEST_COMPARE_MSG("NTEST_CHECK_NE_MSG", !=, a, b, , __VA_ARGS__)
+#define NTEST_CHECK_LT_MSG(a, b, ...)                                          \
+  NTEST_COMPARE_MSG("NTEST_CHECK_LT_MSG", <, a, b, , __VA_ARGS__)
+#define NTEST_CHECK_LE_MSG(a, b, ...)                                          \
+  NTEST_COMPARE_MSG("NTEST_CHECK_LE_MSG", <=, a, b, , __VA_ARGS__)
+#define NTEST_CHECK_GT_MSG(a, b, ...)                                          \
+  NTEST_COMPARE_MSG("NTEST_CHECK_GT_MSG", >, a, b, , __VA_ARGS__)
+#define NTEST_CHECK_GE_MSG(a, b, ...)                                          \
+  NTEST_COMPARE_MSG("NTEST_CHECK_GE_MSG", >=, a, b, , __VA_ARGS__)
+#define NTEST_REQUIRE_EQ_MSG(a, b, ...)                                        \
+  NTEST_COMPARE_MSG("NTEST_REQUIRE_EQ_MSG", ==, a, b, return, __VA_ARGS__)
+#define NTEST_REQUIRE_NE_MSG(a, b, ...)                                        \
+  NTEST_COMPARE_MSG("NTEST_REQUIRE_NE_MSG", !=, a, b, return, __VA_ARGS__)
+#define NTEST_REQUIRE_LT_MSG(a, b, ...)                                        \
+  NTEST_COMPARE_MSG("NTEST_REQUIRE_LT_MSG", <, a, b, return, __VA_ARGS__)
+#define NTEST_REQUIRE_LE_MSG(a, b, ...)                                        \
+  NTEST_COMPARE_MSG("NTEST_REQUIRE_LE_MSG", <=, a, b, return, __VA_ARGS__)
+#define NTEST_REQUIRE_GT_MSG(a, b, ...)                                        \
+  NTEST_COMPARE_MSG("NTEST_REQUIRE_GT_MSG", >, a, b, return, __VA_ARGS__)
+#define NTEST_REQUIRE_GE_MSG(a, b, ...)                                        \
+  NTEST_COMPARE_MSG("NTEST_REQUIRE_GE_MSG", >=, a, b, return, __VA_ARGS__)
+#define NTEST_ERROR(...)                                                       \
+  do {                                                                         \
+    ::ntest::detail::fail_message(__FILE__, __LINE__, "NTEST_ERROR failed",    \
+                                  __VA_ARGS__);                               \
+  } while (0)
+#define NTEST_FAIL_MSG(...)                                                    \
+  do {                                                                         \
+    ::ntest::detail::fail_message(__FILE__, __LINE__,                          \
+                                  "NTEST_FAIL_MSG failed", __VA_ARGS__);       \
+    return;                                                                    \
+  } while (0)
 
 #define NTEST_FAIL(text)                                                       \
   do {                                                                         \

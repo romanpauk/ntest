@@ -112,7 +112,7 @@ struct Absent {
 };
 NTEST_F(Absent, "fixture/setup_skips") { NTEST_FAIL("the body ran"); }
 
-NTEST_T("typed/size", T, int, long, Pair<int, long>, Point) {
+NTEST_T("typed/size", T, int, long, Pair<int, long long>, Point) {
   NTEST_CHECK_LE(sizeof(T), 8u);
 }
 

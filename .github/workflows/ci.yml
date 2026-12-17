@@ -1,31 +1,37 @@
-# ntest's own checks: a tree of each form, by GCC and by Clang, each of
-# whose tests checks its own form (the header-only tree also ntest used by
-# another project, and, by GCC, the Windows build by MinGW-w64, which is
-# compiled and checked but not run here: the test is skipped).
+# ntest's own checks: every form of the library (header-only, static, shared,
+# freestanding, freestanding static), by GCC and Clang on Linux x86_64 and
+# arm64, and with MinGW-w64's GCC and Clang on Windows. Each build tree's
+# tests check the form the options choose; the header-only tree also checks
+# ntest used by another project. The mingw-cross job cross-checks the
+# MinGW-w64 Windows build with tests/windows.cpp and its symbols.
 
 name: ci
 
-# Off: runs only when started by hand (Actions, ci, Run workflow). To run
-# it on every change again, add back:
-#   push:
-#   pull_request:
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 0 * * *" # Daily
+  pull_request:
+  push:
+    branches:
+      - master
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  ntest:
-    runs-on: ubuntu-latest
+  linux:
+    name: linux-x64 / ${{ matrix.compiler }} / ${{ matrix.form }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        compiler: [g++, clang++]
+        compiler: [g++-13, g++-14, clang++-18, clang++-19]
         form: [header, static, shared, freestanding, freestanding-static]
         include:
           - form: header
@@ -38,16 +44,18 @@ jobs:
             options: -DNTEST_FREESTANDING=ON
           - form: freestanding-static
             options: -DNTEST_FREESTANDING=ON -DNTEST_HEADER_ONLY=OFF
-    name: ntest (${{ matrix.form }}, ${{ matrix.compiler }})
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.0
 
-      - name: Tools
-        run: sudo apt-get update && sudo apt-get install -y ninja-build
-
-      - name: MinGW-w64
-        if: matrix.form == 'header' && matrix.compiler == 'g++'
-        run: sudo apt-get install -y g++-mingw-w64-x86-64-posix
+      - name: Install compiler
+        run: |
+          if ! command -v ${{ matrix.compiler }} >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ${{ matrix.compiler }}
+          fi
+          if ! command -v ninja >/dev/null; then
+            sudo apt-get install -y ninja-build
+          fi
 
       - name: Build
         run: |
@@ -57,3 +65,158 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build -j4 --output-on-failure
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: failure-linux-x64-${{ matrix.compiler }}-${{ matrix.form }}
+          if-no-files-found: ignore
+          path: |
+            build/CMakeFiles/CMakeOutput.log
+            build/CMakeFiles/CMakeError.log
+            build/Testing/Temporary
+
+  linux-arm64:
+    name: linux-arm64 / ${{ matrix.compiler }} / ${{ matrix.form }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++-14, clang++-18]
+        form: [header, static, shared, freestanding, freestanding-static]
+        include:
+          - form: header
+            options: ""
+          - form: static
+            options: -DNTEST_HEADER_ONLY=OFF
+          - form: shared
+            options: -DNTEST_HEADER_ONLY=OFF -DBUILD_SHARED_LIBS=ON
+          - form: freestanding
+            options: -DNTEST_FREESTANDING=ON
+          - form: freestanding-static
+            options: -DNTEST_FREESTANDING=ON -DNTEST_HEADER_ONLY=OFF
+    steps:
+      - uses: actions/checkout@v7.0.0
+
+      - name: Install compiler
+        run: |
+          if ! command -v ${{ matrix.compiler }} >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ${{ matrix.compiler }}
+          fi
+          if ! command -v ninja >/dev/null; then
+            sudo apt-get install -y ninja-build
+          fi
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} ${{ matrix.options }}
+          cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build -j4 --output-on-failure
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: failure-linux-arm64-${{ matrix.compiler }}-${{ matrix.form }}
+          if-no-files-found: ignore
+          path: |
+            build/CMakeFiles/CMakeOutput.log
+            build/CMakeFiles/CMakeError.log
+            build/Testing/Temporary
+
+  mingw-cross:
+    name: linux-x64 / mingw-w64 cross / header
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.0
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build g++-13 g++-mingw-w64-x86-64-posix
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=g++-13
+          cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build -R '^windows$' --output-on-failure
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: failure-mingw-cross
+          if-no-files-found: ignore
+          path: |
+            build/CMakeFiles/CMakeOutput.log
+            build/CMakeFiles/CMakeError.log
+            build/Testing/Temporary
+
+  windows-mingw:
+    name: windows-mingw / ${{ matrix.compiler }} / ${{ matrix.form }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        form: [header, static, shared]
+        include:
+          - compiler: gcc
+            msystem: UCRT64
+            cxx: g++
+            packages: >-
+              mingw-w64-ucrt-x86_64-gcc
+              mingw-w64-ucrt-x86_64-cmake
+              mingw-w64-ucrt-x86_64-ninja
+          - compiler: clang
+            msystem: CLANG64
+            cxx: clang++
+            packages: >-
+              mingw-w64-clang-x86_64-clang
+              mingw-w64-clang-x86_64-cmake
+              mingw-w64-clang-x86_64-ninja
+          - form: header
+            options: ""
+          - form: static
+            options: -DNTEST_HEADER_ONLY=OFF
+          - form: shared
+            options: -DNTEST_HEADER_ONLY=OFF -DBUILD_SHARED_LIBS=ON
+    steps:
+      - uses: actions/checkout@v7.0.0
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          cache: false # matrix jobs would race to save the same package cache
+          install: ${{ matrix.packages }}
+
+      - name: Build and test
+        shell: msys2 {0}
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.options }}
+          cmake --build build
+          ctest --test-dir build -j4 --output-on-failure
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: failure-windows-mingw-${{ matrix.compiler }}-${{ matrix.form }}
+          if-no-files-found: ignore
+          path: |
+            build/CMakeFiles/CMakeOutput.log
+            build/CMakeFiles/CMakeError.log
+            build/Testing/Temporary

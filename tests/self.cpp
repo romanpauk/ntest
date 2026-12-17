@@ -409,7 +409,7 @@ bool operator==(const Point &a, const Point &b) {
 }
 template <class T> struct Holder {
   T value{};
-  static int made;
+  [[maybe_unused]] static int made;
   Holder() { ++made; }
 };
 template <class T> int Holder<T>::made = 0;

@@ -1,3 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+
 # What programs and libraries of ntest leave undefined (a ctest test, by
 # cmake -P): no allocation, no exception machinery, no RTTI, no C++ library
 # out of line; a shared library needs no C++ library; a freestanding

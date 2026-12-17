@@ -342,8 +342,9 @@ cmake --build build/header && ctest --test-dir build/header
 ```
 
 A build tree's tests check the form its options choose, and no other; CI
-(`.github/workflows/ci.yml`, by hand) builds a tree of each (header-only,
-static, shared, freestanding, freestanding static), by GCC and by Clang.
+(`.github/workflows/ci.yml`) builds a tree of each (header-only, static,
+shared, freestanding, freestanding static), by GCC and by Clang on Linux
+x86_64 and arm64, and by MinGW-w64's GCC and Clang on Windows.
 Every program is compiled `-fno-exceptions -fno-rtti -Wall -Wextra
 -Wpedantic -Wconversion -Wshadow -Werror` and linked `-nostdlib++`.
 

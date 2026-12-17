@@ -1,3 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+
 # Runs a program and checks what it did: a ctest test, by cmake -P, as ctest's
 # own properties cannot check an exit status and its output at once.
 #

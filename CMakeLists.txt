@@ -233,9 +233,9 @@ if(NTEST_BUILD_TESTS)
     set(failing -- $<TARGET_FILE:ntest_failing>)
     set(at "[^\n]*tests[/\\\\]failing.cpp:[0-9]+: error: ")
     if(WIN32)
-      set(failing_summary "24 tests, 8 passed, 14 failed, 2 skipped")
+      set(failing_summary "25 tests, 8 passed, 14 failed, 3 skipped")
     else()
-      set(failing_summary "25 tests, 8 passed, 15 failed, 2 skipped")
+      set(failing_summary "26 tests, 8 passed, 15 failed, 3 skipped")
     endif()
     add_test(NAME failing_all COMMAND ${expect} EXIT 1
       OUT "\n${failing_summary}, [0-9]+ checks, [0-9.]+ ms\n$"
@@ -275,6 +275,9 @@ if(NTEST_BUILD_TESTS)
     add_test(NAME failing_skip COMMAND ${expect}
       OUT "^SKIPPED skip/plain: not here\n1 test, 0 passed, 0 failed, 1 skipped, 0 checks"
       ${failing} skip/plain)
+    add_test(NAME failing_skip_temporary COMMAND ${expect}
+      OUT "^SKIPPED skip/temporary: temporary\n"
+      ${failing} skip/temporary)
     add_test(NAME failing_skip_failed COMMAND ${expect} EXIT 1
       OUT "FAILED skip/failed\n1 test, 0 passed, 1 failed, 0 skipped"
       ${failing} skip/failed)

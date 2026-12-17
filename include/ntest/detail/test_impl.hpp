@@ -23,6 +23,7 @@ namespace detail {
 
 constexpr int max_patterns = 32;
 constexpr size_t max_name = 255;
+constexpr size_t max_why = 255;
 
 // The tests, in the order registered (constant-initialized: before any
 // static object registers), and how many.
@@ -41,6 +42,7 @@ struct Running {
   size_t failures;
   bool skipped;
   const char *why;
+  char why_text[max_why + 1];
   char name[max_name + 1];
   bool json, repeated;
   uint64_t repetition;
@@ -253,7 +255,17 @@ NTEST_OUTLINE void fail(const char *file, int line, const char *what,
 }
 
 NTEST_OUTLINE void skip(const char *why) {
-  store(running.why, why);
+  const char *kept = nullptr;
+  if (why != nullptr) {
+    size_t i = 0;
+    while (i < max_why && why[i] != '\0') {
+      running.why_text[i] = why[i];
+      ++i;
+    }
+    running.why_text[i] = '\0';
+    kept = running.why_text;
+  }
+  store(running.why, kept);
   store(running.skipped, true);
 }
 

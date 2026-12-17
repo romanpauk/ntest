@@ -91,7 +91,7 @@
 //                                        (so: one returning void)
 //   NTEST_FAIL(TEXT)                     a failure saying TEXT; returns
 //   NTEST_SKIP(WHY)                      the test skipped, unless it failed;
-//                                        returns
+//                                        returns; WHY is copied (up to 255 bytes)
 //   NTEST_INFO(VALUE...)                 until the end of its scope, a note
 //                                        of the values (as Out prints them,
 //                                        strings as they are), printed with

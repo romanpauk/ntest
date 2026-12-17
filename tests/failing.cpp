@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // Tests that fail, skip and pass on purpose: the ctest entries of
 // CMakeLists.txt run this program with arguments and check what it prints
 // and its exit status (tests/expect.cmake). Each failure's line is of the

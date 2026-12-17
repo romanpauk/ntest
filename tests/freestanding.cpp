@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // A freestanding build (NTEST_FREESTANDING, -ffreestanding): ntest with no
 // C library header, the program supplying the hooks platform.hpp names.
 // Here they call the C library's write and clock_gettime, declared rather

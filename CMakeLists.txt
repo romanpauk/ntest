@@ -335,34 +335,34 @@ if(NTEST_BUILD_TESTS)
     endfunction()
     # --list: a typed test's each type at the line of its macro
     ntest_json(json [=[{"ntest":1}]=]
-      [=[{"test":"typed/size<int>",FILE,"line":108}]=]
-      [=[{"test":"typed/size<long>",FILE,"line":108}]=]
-      [=[{"test":"typed/size<Pair<int, long>>",FILE,"line":108}]=]
-      [=[{"test":"typed/size<Point>",FILE,"line":108}]=]
-      [=[{"test":"typed/fixture<int>",FILE,"line":115}]=]
-      [=[{"test":"typed/fixture<double>",FILE,"line":115}]=])
+      [=[{"test":"typed/size<int>",FILE,"line":115}]=]
+      [=[{"test":"typed/size<long>",FILE,"line":115}]=]
+      [=[{"test":"typed/size<Pair<int, long>>",FILE,"line":115}]=]
+      [=[{"test":"typed/size<Point>",FILE,"line":115}]=]
+      [=[{"test":"typed/fixture<int>",FILE,"line":122}]=]
+      [=[{"test":"typed/fixture<double>",FILE,"line":122}]=])
     add_test(NAME failing_json_list COMMAND ${expect} OUT "^${json}\n$"
       ${failing} --list --json typed/)
     ntest_json(json [=[{"ntest":1}]=]
-      [=[{"test":"fail/json \\"q\\" \\\\ \\u0009\\u0001",FILE,"line":123}]=])
+      [=[{"test":"fail/json \\"q\\" \\\\ \\u0009\\u0001",FILE,"line":130}]=])
     add_test(NAME failing_json_list_escape COMMAND ${expect}
       OUT "^${json}\n$" ${failing} --list --json ^fail/json)
     # a run: passed, failed, skipped, in the order registered; no text
     ntest_json(json [=[{"ntest":1}]=]
-      [=[{"start":"pass/one",FILE,"line":33}]=]
+      [=[{"start":"pass/one",FILE,"line":40}]=]
       [=[{"end":"pass/one","outcome":"passed","checks":1,NS}]=]
-      [=[{"start":"fail/eq",FILE,"line":41}]=]
-      [=[{"failure":"fail/eq",FILE,"line":43,"text":"NTEST_CHECK_EQ\(a, b\) failed: 1 vs 2","notes":\[\]}]=]
+      [=[{"start":"fail/eq",FILE,"line":48}]=]
+      [=[{"failure":"fail/eq",FILE,"line":50,"text":"NTEST_CHECK_EQ\(a, b\) failed: 1 vs 2","notes":\[\]}]=]
       [=[{"end":"fail/eq","outcome":"failed","checks":1,NS}]=]
-      [=[{"start":"skip/plain",FILE,"line":81}]=]
+      [=[{"start":"skip/plain",FILE,"line":88}]=]
       [=[{"end":"skip/plain","outcome":"skipped","why":"not here","checks":0,NS}]=]
       [=[{"tests":3,"passed":1,"failed":1,"skipped":1,"checks":2,NS}]=])
     add_test(NAME failing_json_run COMMAND ${expect} EXIT 1 OUT "^${json}\n$"
       ${failing} --json -v --run skip/plain --run fail/eq --run=pass/one)
     # a failure's notes, outermost first
     ntest_json(json
-      [=[{"failure":"fail/info",FILE,"line":76,"text":"NTEST_CHECK_NE\(i, 2\) failed: 2 vs 2","notes":\[{FILE,"line":73,"text":"outer"},{FILE,"line":75,"text":"i=2 half 1"}\]}]=]
-      [=[{"failure":"fail/info",FILE,"line":78,"text":"NTEST_CHECK\(false\) failed","notes":\[{FILE,"line":73,"text":"outer"}\]}]=]
+      [=[{"failure":"fail/info",FILE,"line":83,"text":"NTEST_CHECK_NE\(i, 2\) failed: 2 vs 2","notes":\[{FILE,"line":80,"text":"outer"},{FILE,"line":82,"text":"i=2 half 1"}\]}]=]
+      [=[{"failure":"fail/info",FILE,"line":85,"text":"NTEST_CHECK\(false\) failed","notes":\[{FILE,"line":80,"text":"outer"}\]}]=]
       [=[{"end":"fail/info","outcome":"failed","checks":5,NS}]=])
     add_test(NAME failing_json_notes COMMAND ${expect} EXIT 1
       OUT "\n${json}\n" ${failing} --json fail/info)
@@ -371,8 +371,8 @@ if(NTEST_BUILD_TESTS)
     set(json [=[{"ntest":1}]=])
     foreach(r 0 1)
       ntest_json(json ${json}
-        "{\"start\":NAME,FILE,\"line\":123,\"repetition\":${r}}"
-        "{\"failure\":NAME,FILE,\"line\":126,\"repetition\":${r},\"text\":TEXT,\"notes\":\\[{FILE,\"line\":124,\"text\":\"line\\\\u000abreak\"}\\]}"
+        "{\"start\":NAME,FILE,\"line\":130,\"repetition\":${r}}"
+        "{\"failure\":NAME,FILE,\"line\":133,\"repetition\":${r},\"text\":TEXT,\"notes\":\\[{FILE,\"line\":131,\"text\":\"line\\\\u000abreak\"}\\]}"
         "{\"end\":NAME,\"repetition\":${r},\"outcome\":\"failed\",\"checks\":1,NS}")
     endforeach()
     ntest_json(json ${json}
@@ -391,8 +391,8 @@ if(NTEST_BUILD_TESTS)
       OUT [=["tests":3,"passed":1,"failed":1,"skipped":1,]=]
       ${failing} --run-stdin --json)
     add_test(NAME duplicate COMMAND ${expect} EXIT 2
-      ERR "duplicate.cpp:6: error: test \"twice\" defined again \\(first at [^\n]*duplicate.cpp:4\\)\n"
-      ERR "duplicate.cpp:7: error: test \"typed<int>\" defined again \\(first at [^\n]*duplicate.cpp:7\\)"
+      ERR "duplicate.cpp:13: error: test \"twice\" defined again \\(first at [^\n]*duplicate.cpp:11\\)\n"
+      ERR "duplicate.cpp:14: error: test \"typed<int>\" defined again \\(first at [^\n]*duplicate.cpp:14\\)"
       NOT "." -- $<TARGET_FILE:ntest_duplicate> --list)
     add_test(NAME exceptions COMMAND ${expect} EXIT 1
       OUT "NTEST_CHECK_THROWS\\(thrower\\(0\\)\\) failed: nothing thrown \\[test throws/fail\\]"

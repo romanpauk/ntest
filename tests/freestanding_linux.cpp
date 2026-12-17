@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // A freestanding build on Linux (NTEST_FREESTANDING, -ffreestanding,
 // linked -nostdlib -static): no C library at all, and no hooks. ntest
 // writes and reads the clock by its own system calls; the program gives

@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // Two tests of one name: an error at run, before any runs (exit 2).
 #include <ntest/test.hpp>
 

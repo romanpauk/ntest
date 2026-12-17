@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // ntest as a library, static or shared (ntest::ntest of
 // NTEST_HEADER_ONLY=OFF): what the headers declare and do not define,
 // compiled once. The programs that link it are compiled with NTEST_LINKED,

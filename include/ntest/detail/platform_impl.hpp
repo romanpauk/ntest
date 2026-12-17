@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // ntest platform layer: the definitions of what platform.hpp declares, and
 // the thread's notes (NTEST_INFO), which test_impl.hpp includes
 // (header-only) or the library compiles once (NTEST_LINKED). The only

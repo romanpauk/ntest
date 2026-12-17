@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // ntest platform layer: the forms of the library, the program's hooks, and
 // what the runner asks of the system (output and a clock), declared here
 // and defined in detail/platform_impl.hpp, which alone includes a system

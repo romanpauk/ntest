@@ -52,13 +52,13 @@ RUN ring/wrap<int>
 PASSED ring/wrap<int> (0.000 ms)
 1 test, 1 passed, 0 failed, 0 skipped, 31 checks, 0.004 ms
 $ ./ntest_failing fail/eq fail/info skip/plain     # FILE as __FILE__ has it
-tests/failing.cpp:43: error: NTEST_CHECK_EQ(a, b) failed: 1 vs 2 [test fail/eq]
+tests/failing.cpp:50: error: NTEST_CHECK_EQ(a, b) failed: 1 vs 2 [test fail/eq]
 FAILED fail/eq
-tests/failing.cpp:76: error: NTEST_CHECK_NE(i, 2) failed: 2 vs 2 [test fail/info]
-tests/failing.cpp:73: note: outer
-tests/failing.cpp:75: note: i=2 half 1
-tests/failing.cpp:78: error: NTEST_CHECK(false) failed [test fail/info]
-tests/failing.cpp:73: note: outer
+tests/failing.cpp:83: error: NTEST_CHECK_NE(i, 2) failed: 2 vs 2 [test fail/info]
+tests/failing.cpp:80: note: outer
+tests/failing.cpp:82: note: i=2 half 1
+tests/failing.cpp:85: error: NTEST_CHECK(false) failed [test fail/info]
+tests/failing.cpp:80: note: outer
 FAILED fail/info
 SKIPPED skip/plain: not here
 3 tests, 0 passed, 2 failed, 1 skipped, 6 checks, 0.012 ms
@@ -166,16 +166,16 @@ Strings are escaped (`"` `\` and control characters), FILE and LINE are
 ```
 $ ./ntest_failing --list --json 'typed/size<(int|long)>'
 {"ntest":1}
-{"test":"typed/size<int>","file":"tests/failing.cpp","line":108}
-{"test":"typed/size<long>","file":"tests/failing.cpp","line":108}
+{"test":"typed/size<int>","file":"tests/failing.cpp","line":115}
+{"test":"typed/size<long>","file":"tests/failing.cpp","line":115}
 $ printf 'pass/one\nfail/eq\nskip/plain\n' | ./ntest_failing --json --run-stdin
 {"ntest":1}
-{"start":"pass/one","file":"tests/failing.cpp","line":33}
+{"start":"pass/one","file":"tests/failing.cpp","line":40}
 {"end":"pass/one","outcome":"passed","checks":1,"ns":120}
-{"start":"fail/eq","file":"tests/failing.cpp","line":41}
-{"failure":"fail/eq","file":"tests/failing.cpp","line":43,"text":"NTEST_CHECK_EQ(a, b) failed: 1 vs 2","notes":[]}
+{"start":"fail/eq","file":"tests/failing.cpp","line":48}
+{"failure":"fail/eq","file":"tests/failing.cpp","line":50,"text":"NTEST_CHECK_EQ(a, b) failed: 1 vs 2","notes":[]}
 {"end":"fail/eq","outcome":"failed","checks":1,"ns":1950}
-{"start":"skip/plain","file":"tests/failing.cpp","line":81}
+{"start":"skip/plain","file":"tests/failing.cpp","line":88}
 {"end":"skip/plain","outcome":"skipped","why":"not here","checks":0,"ns":190}
 {"tests":3,"passed":1,"failed":1,"skipped":1,"checks":2,"ns":7860}
 ```

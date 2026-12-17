@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // ntest's regular expressions (test.hpp says which): a pattern is checked
 // once (regex_error), then interpreted in place by backtracking, with the
 // groups being matched as a chain of frames on the stack: no allocation,

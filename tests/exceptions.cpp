@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // A program of tests compiled with exceptions (the library has none): a test
 // that throws fails, and NTEST_CHECK_THROWS and the like.
 #include <ntest/test.hpp>

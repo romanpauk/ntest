@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // Tests without NTEST_MAIN: ntest::main gives the program its main.
 #include <ntest/test.hpp>
 

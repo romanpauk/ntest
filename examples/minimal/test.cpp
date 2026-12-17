@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // A small program of tests: a ring buffer, its tests, and ntest's main.
 #include <ntest/test.hpp>
 

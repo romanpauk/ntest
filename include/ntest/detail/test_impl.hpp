@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // ntest's runner: the definitions of what test.hpp declares (registration,
 // failures, notes, run and its command line), which test.hpp includes
 // (header-only) or the library compiles once (NTEST_LINKED, src/ntest.cpp).

@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // ntest: tests registered in static storage, selected by regular expression
 // or by name and run by one call. No heap, no exceptions, no RTTI, no C++
 // library; C++17, GCC and Clang. Header-only, or a static or shared library

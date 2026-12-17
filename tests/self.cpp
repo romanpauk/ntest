@@ -1,3 +1,10 @@
+//
+// This file is part of ntest project <https://github.com/romanpauk/ntest>
+//
+// See LICENSE for license and copyright information
+// SPDX-License-Identifier: MIT
+//
+
 // ntest tested with ntest: the regex engine, how values print, registration,
 // fixtures and typed tests. Every test passes; no main (ntest::main, or
 // tests/freestanding*.cpp's, gives it). Hosted, freestanding and on Windows.

@@ -152,4 +152,16 @@ NTEST("threads/failures") {
 }
 #endif
 
+
+// The reason outlives the call that gave it: its buffer is stack memory
+// changed in a destructor after NTEST_SKIP returned.
+struct TemporaryReason {
+  char text[16] = "temporary";
+  ~TemporaryReason() { text[0] = 'X'; }
+};
+NTEST("skip/temporary") {
+  TemporaryReason reason;
+  NTEST_SKIP(reason.text);
+}
+
 NTEST_MAIN();

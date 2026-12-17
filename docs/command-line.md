@@ -84,7 +84,7 @@ is an error, never a silent match or miss. With `argc` 0 or `argv` `nullptr`
 ## Limits
 
 - A name (`NAME<TYPE>` whole) is matched, compared and printed by its first
-  255 bytes; 32 REGEX and 32 `--exclude`, any number of `--run`. With
+  255 bytes; a skip reason is copied up to 255 bytes; 32 REGEX and 32 `--exclude`, any number of `--run`. With
   `--json`, a failure's text and each note's are cut at 1 KiB.
 - Regex: 100000 steps and 256 nested calls per search, 16 nested groups.
 - Two tests on one line clash (`NTEST` names its object by the line);

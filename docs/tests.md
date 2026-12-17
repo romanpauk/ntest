@@ -1,47 +1,136 @@
 # Testing ntest
 
+Build ntest and run its tests with CMake and CTest:
+
 ```sh
 cmake -S . -B build/header -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/header && ctest --test-dir build/header
+cmake --build build/header
+ctest --test-dir build/header
 ```
 
-Each build tree tests only the form selected by its options. CI
-(`.github/workflows/ci.yml`) builds one tree per form (header-only, static,
-shared, freestanding, freestanding static) with GCC 14/15 and Clang 20/22 on
-Ubuntu 26.04 x86_64 and arm64, with MinGW-w64 GCC and Clang on Windows, and
-with MSVC
-(Visual Studio 2022 and 2026, x64; hosted header-only, static and shared). GCC
-and Clang programs are compiled with `-fno-exceptions -fno-rtti -Wall -Wextra
--Wpedantic -Wconversion -Wshadow -Werror` and linked with `-nostdlib++`. MSVC
-programs use `/EHs-c- /GR- /W4 /WX`; the `symbols` test runs only with
-GCC/Clang.
+A build tree tests only the form selected by its options. To test another
+form, configure a separate tree, for example with `-DNTEST_HEADER_ONLY=OFF`
+or `-DNTEST_FREESTANDING=ON`.
 
-- `self`: ntest tested with ntest: the regex engine, how every kind of value
-  prints, registration order, fixtures and typed tests, checks from threads.
-- `example`, `main` (`ntest::main`'s), `symbols` (no allocation, exception,
-  RTTI or C++ library symbol in the example or library; a shared library
-  needs no C++ library).
-- `failing_*`: `tests/failing.cpp` fails, skips and passes on purpose; each
-  test runs it with arguments and checks its output and exit status
-  (`tests/expect.cmake`): every failure line, `NTEST_REQUIRE` returning,
-  notes, skips, fixtures' set-up and tear-down, typed instances, `--list`,
-  selection and `--exclude`, an empty selection, a bad regex, an unknown
-  option, `--repeat`, `--shuffle` reproducible by its seed, `--fail-fast`,
-  failures from four threads at once, each line whole; `--run` of exact
-  names (typed, with commas) and an unknown one, `--run-stdin` of a file
-  (`\r\n`, an empty line, an unknown name, none), and `--json`: `--list`'s
-  places, every kind of line whole and in order, escaping of names, texts and
-  notes, repetitions, the seed and `--fail-fast`. `duplicate`: two
-  tests of one name. `exceptions`: a program with exceptions, its throwing
-  tests and `_THROWS` checks.
-- `abi_tag` (a library): a program compiled for another form does not link.
-- `consumer` (header-only tree): a project using ntest by `add_subdirectory`
-  and by `FetchContent`, header-only and static (`tests/consumer.cmake`).
-- `freestanding*` (freestanding trees): the two freestanding programs, their
-  failures, `--json` and `--run-stdin` by ntest's own `read`, and that the one
-  without the C library leaves nothing undefined but the hooks.
-- `windows`, where `x86_64-w64-mingw32-g++` is found: the example and ntest's
-  tests built for Windows (`build/*/windows/*.exe`, and `tests/windows.cpp`
-  compiled before and after `<windows.h>`), their symbols and DLLs checked,
-  and run where the host runs Windows programs (WSL, Wine), else skipped;
-  the tests' program also with `--json --run-stdin`.
+## Continuous integration
+
+CI is defined in [.github/workflows/ci.yml](../.github/workflows/ci.yml). It
+builds Release trees in these configurations:
+
+- Ubuntu 26.04 on x86_64 and arm64, with GCC 14 and 15 and Clang 20 and 22,
+  in five forms: header-only, static, shared, freestanding, and freestanding
+  static.
+- Windows with MinGW-w64 GCC and Clang: header-only, static and shared.
+- Windows with MSVC from Visual Studio 2022 and 2026, x64: header-only,
+  static and shared.
+- Ubuntu with a MinGW-w64 cross-compiler, which runs only the `windows`
+  test described below.
+
+With GCC and Clang, the test programs are compiled with
+`-fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+-Werror` and linked with `-nostdlib++`, which shows that ntest does not need
+the C++ standard library. With MSVC, they are compiled with
+`/EHs-c- /GR- /W4 /WX`.
+
+## The tests
+
+### Self-tests and the example
+
+`self` runs [tests/self.cpp](../tests/self.cpp), in which ntest tests
+itself: the regular expression engine, how each kind of value is printed,
+registration order, fixtures, typed and value-parameterized tests, and checks
+made from several threads. `valued_list` checks the names that
+value-parameterized tests get.
+
+`example` runs the example program, and `main` runs a program that gets its
+`main` from `ntest::main`.
+
+`symbols` inspects the example and the library with `nm`. It fails if they
+refer to allocation functions, exception handling, RTTI or anything from the
+C++ standard library, or if a shared ntest library depends on the C++
+library. It does not run with MSVC.
+
+### Expected failures
+
+[tests/failing.cpp](../tests/failing.cpp) contains tests that fail, skip
+and pass on purpose. Each `failing_*` test runs it with some arguments and
+checks its output and exit status with
+[tests/expect.cmake](../tests/expect.cmake). Together they cover:
+
+- the failure line of every check and every kind of value;
+- `NTEST_REQUIRE` returning, notes, and the `_MSG`, `NTEST_ERROR` and
+  `NTEST_FAIL_MSG` macros;
+- skipping, including a skip after a failure and a reason stored in a
+  temporary buffer;
+- fixture set-up and tear-down, and set-up that fails or skips;
+- the names of typed tests and selecting them;
+- selection with regular expressions, `--exclude`, `--run` and
+  `--run-stdin`, including names with commas, `\r\n` line endings, empty
+  lines, unknown names and empty input;
+- usage errors: an empty selection, an invalid regular expression, an
+  unknown option, and missing or invalid option values;
+- `--list`, `--repeat`, `--shuffle` with a fixed seed, `--fail-fast`,
+  `--quiet`, `--verbose`, `--help` and `--`;
+- failures from four threads at once, checking that each line stays whole
+  (not on Windows);
+- `--json`: test locations from `--list`, every kind of object in order,
+  escaping of names, texts and notes, repetitions, the seed, and
+  `--fail-fast`.
+
+`duplicate` checks that two tests with the same name are an error.
+`exceptions` builds a program with exceptions enabled and checks the
+`_THROWS` checks and tests that throw.
+
+### Death tests
+
+On POSIX systems, `death` runs the death checks in
+[tests/death.cpp](../tests/death.cpp), and `failing_death` checks that a
+death check fails when the child process exits normally.
+
+### CTest discovery
+
+The build calls `ntest_discover_tests` on
+[tests/discover.cpp](../tests/discover.cpp), which registers its three
+tests with CTest under the `discover` label. `discover_selftest` checks
+that exactly these three were registered and runs them through CTest.
+
+### Library forms and use from other projects
+
+`abi_tag` runs in trees that build a static or shared library. It checks
+that a program compiled for a different form fails to link.
+
+`consumer` runs in the header-only tree. It uses
+[tests/consumer.cmake](../tests/consumer.cmake) to build a small project
+that adds ntest with `add_subdirectory` and with `FetchContent`, in both the
+header-only and the static form. It checks that ntest installs nothing,
+adds no targets of its own tests, and builds only what the project links.
+
+### Freestanding
+
+Freestanding trees build the program that provides the hooks, together
+with the tests from `tests/self.cpp`. `freestanding` and
+`freestanding_fails` check a passing and a failing run.
+
+On Linux on x86_64 and aarch64, the trees also build the program that uses
+neither the C library nor the hooks. Its `freestanding_linux_*` tests check
+passing and failing runs, usage errors, `--list` and `--json`.
+`freestanding_json` and `freestanding_linux_json` check `--json` together
+with `--run-stdin`, which reads standard input through ntest's own `read`
+system call. `freestanding_linux_symbols` checks that the program leaves
+nothing undefined except the optional hooks.
+
+### Windows
+
+When `x86_64-w64-mingw32-g++`, `nm` and `objdump` from MinGW-w64 are found,
+hosted GCC and Clang trees also cross-compile the example and the
+self-tests for Windows into `build/<tree>/windows/`. They also compile
+[tests/windows.cpp](../tests/windows.cpp) both before and after
+`<windows.h>` to check that ntest's Win32 declarations agree with it.
+
+The `windows` test checks the symbols of these programs and that they
+import only DLLs that ship with Windows. If the host can run Windows
+programs, through WSL or Wine, it also runs them, including the self-tests
+with `--json --run-stdin`. Otherwise the test is reported as skipped.
+
+MSVC trees compile `tests/windows.cpp` before and after `<windows.h>` as
+part of the build.

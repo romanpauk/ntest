@@ -233,9 +233,9 @@ if(NTEST_BUILD_TESTS)
     set(failing -- $<TARGET_FILE:ntest_failing>)
     set(at "[^\n]*tests[/\\\\]failing.cpp:[0-9]+: error: ")
     if(WIN32)
-      set(failing_summary "25 tests, 8 passed, 14 failed, 3 skipped")
+      set(failing_summary "27 tests, 8 passed, 16 failed, 3 skipped")
     else()
-      set(failing_summary "26 tests, 8 passed, 15 failed, 3 skipped")
+      set(failing_summary "28 tests, 8 passed, 17 failed, 3 skipped")
     endif()
     add_test(NAME failing_all COMMAND ${expect} EXIT 1
       OUT "\n${failing_summary}, [0-9]+ checks, [0-9.]+ ms\n$"
@@ -272,6 +272,14 @@ if(NTEST_BUILD_TESTS)
     add_test(NAME failing_info COMMAND ${expect} EXIT 1
       OUT "${at}NTEST_CHECK_NE\\(i, 2\\) failed: 2 vs 2 \\[test fail/info\\]\n[^\n]*failing.cpp:[0-9]+: note: outer\n[^\n]*failing.cpp:[0-9]+: note: i=2 half 1\n${at}NTEST_CHECK\\(false\\) failed \\[test fail/info\\]\n[^\n]*: note: outer\nFAILED"
       ${failing} fail/info)
+    add_test(NAME failing_message_values COMMAND ${expect} EXIT 1
+      OUT "${at}NTEST_CHECK_MSG\\(false\\) failed \\[test fail/message_values\\]\n[^\n]*failing.cpp:[0-9]+: note: x=3 calls=0\n"
+      OUT "${at}NTEST_CHECK_EQ_MSG\\(1, 2\\) failed: 1 vs 2 \\[test fail/message_values\\]\n[^\n]*: note: a=3\n"
+      OUT "${at}NTEST_ERROR failed \\[test fail/message_values\\]\n[^\n]*: note: non-fatal 4\nFAILED fail/message_values"
+      ${failing} fail/message_values)
+    add_test(NAME failing_fail_msg COMMAND ${expect} EXIT 1
+      OUT "${at}NTEST_FAIL_MSG failed \\[test fail/fail_msg\\]\n[^\n]*: note: ended 5\nFAILED fail/fail_msg"
+      NOT "past" ${failing} fail/fail_msg)
     add_test(NAME failing_skip COMMAND ${expect}
       OUT "^SKIPPED skip/plain: not here\n1 test, 0 passed, 0 failed, 1 skipped, 0 checks"
       ${failing} skip/plain)

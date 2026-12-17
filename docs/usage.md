@@ -40,6 +40,11 @@ SKIPPED skip/plain: not here
 | `NTEST_CHECK_STR_EQ(A, B)`, `_STR_NE` | C strings by content, `nullptr`-safe |
 | `NTEST_REQUIRE...` | each of the above, which on failure returns from the function |
 | `NTEST_FAIL(TEXT)`, `NTEST_SKIP(WHY)` | fail, or skip, and return |
+
+| `NTEST_CHECK_MSG(COND, VALUE...)`, `NTEST_REQUIRE_MSG(COND, VALUE...)` | as `NTEST_CHECK`/`NTEST_REQUIRE`, with a note of one or more `VALUE`s made only when it fails |
+| `NTEST_CHECK_EQ_MSG(A, B, VALUE...)`, `_NE` `_LT` `_LE` `_GT` `_GE` and `NTEST_REQUIRE_*` | compare as `NTEST_CHECK_EQ` etc, with a note of one or more `VALUE`s made only when it fails |
+| `NTEST_ERROR(VALUE...)` | a non-fatal failure with a note of one or more `VALUE`s (does not return) |
+| `NTEST_FAIL_MSG(VALUE...)` | the same, failing and returning |
 | `NTEST_INFO(VALUE...)` | a note of the values, printed with this thread's failures while in scope |
 | `NTEST_CHECK_THROWS(EXPR)`, `_THROWS_AS(EXPR, TYPE)`, `_NOTHROW(EXPR)` | with exceptions only (and their `NTEST_REQUIRE_` forms); a test that throws then fails with "uncaught exception" |
 | `NTEST_MAIN()` | `main`, which calls `ntest::run(argc, argv)`; or link `ntest::main` |

@@ -164,4 +164,20 @@ NTEST("skip/temporary") {
   NTEST_SKIP(reason.text);
 }
 
+// Lazy failure messages: the values are made only when a check fails.
+NTEST("fail/message_values") {
+  int calls = 0;
+  NTEST_CHECK_MSG(true, ++calls);
+  NTEST_CHECK_EQ_MSG(2, 2, ++calls);
+  NTEST_CHECK_EQ(calls, 0);
+  NTEST_CHECK_MSG(false, "x=", 3, " calls=", calls);
+  NTEST_CHECK_EQ_MSG(1, 2, "a=", 3);
+  NTEST_ERROR("non-fatal ", 4);
+}
+
+NTEST("fail/fail_msg") {
+  NTEST_FAIL_MSG("ended ", 5);
+  NTEST_FAIL("past");
+}
+
 NTEST_MAIN();

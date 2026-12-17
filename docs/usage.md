@@ -99,6 +99,27 @@ foreach(group parse ring text)
 endforeach()
 ```
 
+With CMake 3.16 or later, `ntest_discover_tests` registers one CTest test per
+case, running the target with `--run NAME`; the list comes from `--list --json`
+after the target links. Include `cmake/ntest.cmake` (or use `find_package(ntest)`,
+whose config includes it):
+
+```cmake
+include(ntest)                         # or the path to ntest's cmake/ntest.cmake
+ntest_discover_tests(tests
+  TEST_PREFIX my. TEST_SUFFIX .test    # optional CTest test name decoration
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+  PROPERTIES LABELS unit TIMEOUT 30
+  EXTRA_ARGS --quiet                    # passed to discovery and to each run
+)
+```
+
+The discovered test names default to the ntest names. `TEST_PREFIX` and
+`TEST_SUFFIX` decorate the CTest names, `PROPERTIES` sets CTest properties,
+`EXTRA_ARGS` passes options to the program, and `DISCOVERY_TIMEOUT` bounds the
+listing run (default 5 seconds). Until the target is built, CTest reports
+`<target>_NOT_BUILT` and fails.
+
 A selection that matches nothing exits 2, so a renamed group fails its test
 rather than passing empty.
 

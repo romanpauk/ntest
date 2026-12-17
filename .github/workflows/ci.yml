@@ -173,11 +173,19 @@ jobs:
         form: [header, static, shared]
         include:
           - compiler: gcc
+            msystem: UCRT64
             cxx: g++
-            extra: ""
+            packages: >-
+              mingw-w64-ucrt-x86_64-gcc
+              mingw-w64-ucrt-x86_64-cmake
+              mingw-w64-ucrt-x86_64-ninja
           - compiler: clang
+            msystem: CLANG64
             cxx: clang++
-            extra: mingw-w64-x86_64-clang
+            packages: >-
+              mingw-w64-clang-x86_64-clang
+              mingw-w64-clang-x86_64-cmake
+              mingw-w64-clang-x86_64-ninja
           - form: header
             options: ""
           - form: static
@@ -189,13 +197,9 @@ jobs:
 
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: ${{ matrix.msystem }}
           update: true
-          install: >-
-            mingw-w64-x86_64-gcc
-            ${{ matrix.extra }}
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
+          install: ${{ matrix.packages }}
 
       - name: Build and test
         shell: msys2 {0}

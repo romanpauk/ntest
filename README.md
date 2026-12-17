@@ -1,20 +1,22 @@
 # ntest
 
-ntest is a small C++17 unit-testing library that does not use the heap,
-exceptions, RTTI or the C++ standard library.
+ntest is a C++17 unit-testing library that uses no dynamic memory
+allocation, exceptions, RTTI or C++ standard library facilities.
 
 It supports GCC and Clang on Linux and on Windows (MinGW-w64), and MSVC on
-Windows. It also works in freestanding programs, including bare metal. You
-can use it as a header-only library or build it as a static or shared library. In the
-library form, a test file includes only a small header plus `<stddef.h>` and
-`<stdint.h>`, so it compiles about as fast as a file without tests.
+Windows. It also supports freestanding environments, including bare-metal
+targets. ntest is available as a header-only library or as a static or
+shared library. In the static and shared forms, a translation unit that
+defines tests includes only the ntest headers, `<stddef.h>` and
+`<stdint.h>`, so its compile time is close to that of a translation unit
+without tests.
 
-ntest is a sibling of [nbench](https://github.com/romanpauk/nbench) and is
-built the same way.
+ntest is a sibling project of [nbench](https://github.com/romanpauk/nbench)
+and is built the same way.
 
 ## Example
 
-A shortened version of [examples/minimal/test.cpp](examples/minimal/test.cpp):
+An abridged version of [examples/minimal/test.cpp](examples/minimal/test.cpp):
 
 ```cpp
 #include <ntest/test.hpp>
@@ -30,7 +32,7 @@ NTEST("ring/order") {
   }
 }
 
-// A fixture. The constructor runs before each test that uses it.
+// Fixture: constructed before and destroyed after each test that uses it.
 struct Two {
   Ring<Point, 8> points;
   Two() { points.push({1, 2}); points.push({3, 4}); }
@@ -42,7 +44,7 @@ NTEST_F(Two, "ring/points") {
   NTEST_CHECK_EQ(p, (Point{1, 2}));
 }
 
-// A typed test. It registers ring/wrap<int>, ring/wrap<uint8_t> and
+// Typed test: registers ring/wrap<int>, ring/wrap<uint8_t> and
 // ring/wrap<double>.
 NTEST_T("ring/wrap", T, int, uint8_t, double) {
   Ring<T, 3> r;
@@ -52,7 +54,7 @@ NTEST_T("ring/wrap", T, int, uint8_t, double) {
 NTEST_MAIN();
 ```
 
-Running the full example:
+Output of the complete example:
 
 ```
 $ ./ntest_example
@@ -65,8 +67,8 @@ ring/wrap<double>
 
 ## Getting started
 
-With CMake, fetch ntest and link your test program against `ntest::main`,
-which provides `main`:
+With CMake, obtain ntest with `FetchContent` and link the test executable
+against `ntest::main`, which defines `main`:
 
 ```cmake
 include(FetchContent)
@@ -80,8 +82,8 @@ target_link_libraries(tests PRIVATE ntest::main)
 add_test(NAME tests COMMAND tests)
 ```
 
-[Building ntest](docs/building.md) covers the other ways to add ntest to a
-project and the available build options.
+[Building ntest](docs/building.md) describes the other integration methods
+and the build options.
 
 ## Documentation
 
@@ -89,12 +91,13 @@ project and the available build options.
   value-parameterized tests, death tests, and the macro reference.
 - [Running tests](docs/command-line.md): command-line options, output
   formats, CTest integration, and limits.
-- [Building ntest](docs/building.md): CMake options, installing,
+- [Building ntest](docs/building.md): CMake options, installation,
   freestanding builds, and Windows.
 - [Testing ntest](docs/tests.md): ntest's own test suite and CI.
 
 The comment at the top of [include/ntest/test.hpp](include/ntest/test.hpp)
-is the complete specification of the API, the output and the command line.
+is the complete specification of the API, the output format and the
+command line.
 
 ## License
 

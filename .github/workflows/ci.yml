@@ -1,7 +1,7 @@
 # ntest's own checks: every form of the library (header-only, static, shared,
-# freestanding, freestanding static), by GCC 15 and Clang 20 on Ubuntu 26.04
-# x86_64 and arm64, with MinGW-w64's GCC and Clang on Windows, and by MSVC
-# (Visual Studio 2022 and 2026, x64) on Windows. Each build tree's tests check
+# freestanding, freestanding static), by GCC 15/16 and Clang 20/22 on Ubuntu
+# 26.04 x86_64 and arm64, with MinGW-w64's GCC and Clang on Windows, and by
+# MSVC (Visual Studio 2022 and 2026, x64) on Windows. Each build tree's tests check
 # the form the options choose; the header-only tree also checks ntest used by
 # another project. The mingw-cross job cross-checks the MinGW-w64 Windows
 # build with tests/windows.cpp and its symbols.
@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        compiler: [g++-15, clang++-20]
+        compiler: [g++-15, g++-16, clang++-20, clang++-22]
         form: [header, static, shared, freestanding, freestanding-static]
         include:
           - form: header
@@ -85,7 +85,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        compiler: [g++-15, clang++-20]
+        compiler: [g++-15, g++-16, clang++-20, clang++-22]
         form: [header, static, shared, freestanding, freestanding-static]
         include:
           - form: header

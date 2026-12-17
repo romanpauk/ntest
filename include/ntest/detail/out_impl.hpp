@@ -191,8 +191,34 @@ NTEST_IMPL void unsigned_number(Out &out, uint64_t x) {
   }
 }
 
+NTEST_IMPL uint64_t bits_of(double x) {
+#if defined(_MSC_VER)
+  union {
+    double d;
+    uint64_t u;
+  } v;
+  v.d = x;
+  return v.u;
+#else
+  return __builtin_bit_cast(uint64_t, x);
+#endif
+}
+
+NTEST_IMPL uint32_t bits_of(float x) {
+#if defined(_MSC_VER)
+  union {
+    float f;
+    uint32_t u;
+  } v;
+  v.f = x;
+  return v.u;
+#else
+  return __builtin_bit_cast(uint32_t, x);
+#endif
+}
+
 NTEST_IMPL void real(Out &out, double x, bool single) {
-  const uint64_t bits = __builtin_bit_cast(uint64_t, x);
+  const uint64_t bits = bits_of(x);
   if (bits >> 63 != 0) {
     out << '-';
   }
@@ -208,8 +234,7 @@ NTEST_IMPL void real(Out &out, double x, bool single) {
     digits[0] = '0';
   } else if (single) {
     // a float, which a double holds exactly
-    const uint32_t f =
-        __builtin_bit_cast(uint32_t, static_cast<float>(x)) & 0x7fffffffu;
+    const uint32_t f = bits_of(static_cast<float>(x)) & 0x7fffffffu;
     const int e = static_cast<int>(f >> 23);
     const uint32_t m = f & 0x7fffffu;
     n = e == 0 ? shortest(m, -149, 24, -149, digits, point)

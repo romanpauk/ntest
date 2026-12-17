@@ -27,6 +27,33 @@ bool same_text(const char *a, const char *b) {
   return *a == *b;
 }
 
+#if defined(_MSC_VER)
+double positive_inf() {
+  union {
+    uint64_t u;
+    double d;
+  } v;
+  v.u = 0x7ff0000000000000ull;
+  return v.d;
+}
+double quiet_nan() {
+  union {
+    uint64_t u;
+    double d;
+  } v;
+  v.u = 0x7ff8000000000000ull;
+  return v.d;
+}
+float positive_inf_f() {
+  union {
+    uint32_t u;
+    float f;
+  } v;
+  v.u = 0x7f800000u;
+  return v.f;
+}
+#endif
+
 // What out << x, or a check's value of x (quoted), prints.
 template <class T> const char *printed(const T &x, bool quoted) {
   static char text[256];
@@ -257,9 +284,15 @@ NTEST("print/double") {
   NTEST_CHECK_STR_EQ(quoted(1.0 / 1024), "0.0009765625");
   NTEST_CHECK_STR_EQ(quoted(4.35), "4.35");
   NTEST_CHECK_STR_EQ(quoted(5e-5), "0.00005");
+#if defined(_MSC_VER)
+  NTEST_CHECK_STR_EQ(quoted(positive_inf()), "inf");
+  NTEST_CHECK_STR_EQ(quoted(-positive_inf()), "-inf");
+  NTEST_CHECK_STR_EQ(quoted(quiet_nan()), "nan");
+#else
   NTEST_CHECK_STR_EQ(quoted(__builtin_inf()), "inf");
   NTEST_CHECK_STR_EQ(quoted(-__builtin_inf()), "-inf");
   NTEST_CHECK_STR_EQ(quoted(__builtin_nan("")), "nan");
+#endif
   NTEST_CHECK_STR_EQ(quoted(0.5L), "0.5");
 }
 
@@ -272,7 +305,11 @@ NTEST("print/float") {
   NTEST_CHECK_STR_EQ(quoted(3.4028235e38f), "3.4028235e+38f");
   NTEST_CHECK_STR_EQ(quoted(1.17549435e-38f), "1.1754944e-38f");
   NTEST_CHECK_STR_EQ(quoted(1e-45f), "1e-45f");
+#if defined(_MSC_VER)
+  NTEST_CHECK_STR_EQ(quoted(positive_inf_f()), "inf");
+#else
   NTEST_CHECK_STR_EQ(quoted(__builtin_inff()), "inf");
+#endif
 }
 
 namespace {

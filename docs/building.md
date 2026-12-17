@@ -98,12 +98,14 @@ is an error. `tests/freestanding.cpp` provides the hooks;
 
 ## Windows
 
-ntest supports MinGW-w64 GCC and Clang on Windows (not MSVC). It uses Win32
-directly (`WriteFile`, `QueryPerformanceCounter`, and a TLS slot for
-`NTEST_INFO`) and declares what it needs without including `<windows.h>`, so a
-program may include `<windows.h>` before or after `<ntest/test.hpp>`. Link with
-`-nostdlib++ -static`: no C++ library or runtime DLL is needed beside the
-program.
+ntest supports MinGW-w64 GCC and Clang, and hosted MSVC on x64 (tested in CI
+with Visual Studio 2022 and 2026, Release builds). It uses Win32 directly
+(`WriteFile`, `QueryPerformanceCounter`, and a TLS slot for `NTEST_INFO`) and
+declares what it needs without including `<windows.h>`, so a program may
+include `<windows.h>` before or after `<ntest/test.hpp>`. MinGW builds link
+with `-nostdlib++ -static`: no C++ library or runtime DLL is needed beside the
+program. MSVC uses its default CRT. MSVC is hosted only;
+`NTEST_FREESTANDING` is GCC/Clang on Linux.
 
 See [Testing ntest](tests.md) for the build trees, CI, and the Windows and
 freestanding tests.

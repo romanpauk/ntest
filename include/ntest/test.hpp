@@ -7,8 +7,9 @@
 
 // ntest: tests registered in static storage, selected by regular expression
 // or by name and run by one call. No heap, no exceptions, no RTTI, no C++
-// library; C++17, GCC and Clang. Header-only, or a static or shared library
-// (NTEST_LINKED: platform.hpp says what each holds). Linked, a test's unit
+// library; C++17, GCC and Clang (and MSVC on hosted Windows). Header-only, or
+// a static or shared library (NTEST_LINKED: platform.hpp says what each
+// holds). Linked, a test's unit
 // includes this, <stddef.h> and <stdint.h> only: the runner, the regex
 // engine, printing and the platform are the library's, compiled once.
 //
@@ -430,13 +431,20 @@ extern NTEST_API size_t checks;
 #else
 inline size_t checks = 0;
 #endif
-inline void passed() {
+inline void increment(size_t &x) {
 #if defined(NTEST_FREESTANDING)
-  ++checks;
+  ++x;
+#elif defined(_MSC_VER)
+#if defined(_WIN64)
+  ::_InterlockedIncrement64(reinterpret_cast<volatile __int64 *>(&x));
 #else
-  __atomic_fetch_add(&checks, 1, __ATOMIC_RELAXED);
+  ::_InterlockedIncrement(reinterpret_cast<volatile long *>(&x));
+#endif
+#else
+  __atomic_fetch_add(&x, 1, __ATOMIC_RELAXED);
 #endif
 }
+inline void passed() { increment(checks); }
 // A failure: FILE:LINE: error: WHAT[: A vs B] [test NAME], and the notes.
 NTEST_API void fail(const char *file, int line, const char *what);
 NTEST_API void fail(const char *file, int line, const char *what,
@@ -486,7 +494,7 @@ template <class Run, class... T> struct Typed {
   }
 };
 
-#if defined(__cpp_exceptions)
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
 // A test's call in its own unit, which has exceptions: false when it threw.
 static inline bool guarded(void (*function)()) {
   try {
@@ -640,7 +648,7 @@ static inline bool guarded(void (*function)()) {
   ::ntest::detail::Info NTEST_CONCAT(ntest_info_, __LINE__)(                   \
       __FILE__, __LINE__, __VA_ARGS__)
 
-#if defined(__cpp_exceptions)
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
 #define NTEST_THROWS(what, expr, then)                                         \
   do {                                                                         \
     bool ntest_thrown = false;                                                 \

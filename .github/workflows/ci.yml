@@ -1,9 +1,10 @@
 # ntest's own checks: every form of the library (header-only, static, shared,
 # freestanding, freestanding static), by GCC and Clang on Linux x86_64 and
-# arm64, and with MinGW-w64's GCC and Clang on Windows. Each build tree's
-# tests check the form the options choose; the header-only tree also checks
-# ntest used by another project. The mingw-cross job cross-checks the
-# MinGW-w64 Windows build with tests/windows.cpp and its symbols.
+# arm64, with MinGW-w64's GCC and Clang on Windows, and by MSVC (Visual
+# Studio 2022 and 2026, x64) on Windows. Each build tree's tests check the
+# form the options choose; the header-only tree also checks ntest used by
+# another project. The mingw-cross job cross-checks the MinGW-w64 Windows
+# build with tests/windows.cpp and its symbols.
 
 name: ci
 
@@ -215,6 +216,56 @@ jobs:
         uses: actions/upload-artifact@v7.0.1
         with:
           name: failure-windows-mingw-${{ matrix.compiler }}-${{ matrix.form }}
+          if-no-files-found: ignore
+          path: |
+            build/CMakeFiles/CMakeOutput.log
+            build/CMakeFiles/CMakeError.log
+            build/Testing/Temporary
+
+  windows-msvc:
+    name: windows-msvc / ${{ matrix.vs.label }} / ${{ matrix.form }}
+    runs-on: ${{ matrix.vs.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        vs:
+          - label: vs2022
+            runner: windows-2022
+            generator: Visual Studio 17 2022
+          - label: vs2026
+            runner: windows-2025-vs2026
+            generator: Visual Studio 18 2026
+        form: [header, static, shared]
+        include:
+          - form: header
+            options: ""
+          - form: static
+            options: -DNTEST_HEADER_ONLY=OFF
+          - form: shared
+            options: -DNTEST_HEADER_ONLY=OFF -DBUILD_SHARED_LIBS=ON
+    steps:
+      - name: Setup MSVC Developer Command Prompt
+        uses: TheMrMilchmann/setup-msvc-dev@v4.0.0
+        with:
+          arch: x64
+
+      - uses: actions/checkout@v7.0.0
+
+      - name: Build and test
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G "${{ matrix.vs.generator }}" -A x64 `
+            -DCMAKE_BUILD_TYPE=Release ${{ matrix.options }}
+          cmake --build build --config Release -j $env:NUMBER_OF_PROCESSORS `
+            -- /nodeReuse:false
+          ctest --test-dir build -C Release -j4 --output-on-failure
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: failure-windows-msvc-${{ matrix.vs.label }}-${{ matrix.form }}
           if-no-files-found: ignore
           path: |
             build/CMakeFiles/CMakeOutput.log

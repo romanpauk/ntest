@@ -202,10 +202,27 @@ NTEST_OUTLINE long read(char *data, size_t size) {
 
 // The calling thread's innermost note: a thread-local variable (__thread,
 // of a constant: no C++ runtime), freestanding a plain one, and on Windows a
-// TLS slot, as MinGW's GCC makes __thread emulated TLS, which allocates.
+// TLS slot (MinGW's GCC makes __thread emulated TLS, which allocates; MSVC
+// has no __thread).
 #if defined(NTEST_WINDOWS)
 NTEST_IMPL unsigned long tls_index = 0xffffffffu; // TLS_OUT_OF_INDEXES
 NTEST_IMPL unsigned long tls() {
+#if defined(_MSC_VER)
+  volatile long *slot = reinterpret_cast<volatile long *>(&tls_index);
+  unsigned long index =
+      static_cast<unsigned long>(::_InterlockedCompareExchange(slot, 0, 0));
+  if (index == 0xffffffffu) {
+    const unsigned long made = win::TlsAlloc();
+    const long old =
+        ::_InterlockedCompareExchange(slot, static_cast<long>(made), -1L);
+    if (old == -1) {
+      return made;
+    }
+    win::TlsFree(made);
+    index = static_cast<unsigned long>(old);
+  }
+  return index;
+#else
   unsigned long index = __atomic_load_n(&tls_index, __ATOMIC_ACQUIRE);
   if (index == 0xffffffffu) {
     unsigned long made = win::TlsAlloc(), none = 0xffffffffu;
@@ -217,6 +234,7 @@ NTEST_IMPL unsigned long tls() {
     index = none;
   }
   return index;
+#endif
 }
 NTEST_IMPL detail::Note *note() {
   return static_cast<detail::Note *>(win::TlsGetValue(tls()));

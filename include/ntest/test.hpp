@@ -74,9 +74,10 @@
 //   written, across units in the order the static objects are constructed,
 //   which is link order with GCC and Clang. Two tests of one name (NAME<TYPE>
 //   of a typed one) are an error at run: exit 2. A macro registers one
-//   static object named by the line: two tests on one line clash. Tests in
-//   a static library are linked only if something else of their unit is:
-//   put them in the program or an object library.
+//   static object named by the line and __COUNTER__, so tests on one line,
+//   of one file or of two headers of a unit, do not clash. Tests in a static
+//   library are linked only if something else of their unit is: put them in
+//   the program or an object library.
 //
 // Checks (in a test, its fixture or a function they call; also from other
 // threads of the running test: counts are atomic and a failure is printed
@@ -552,7 +553,24 @@ static inline bool guarded(void (*function)()) {
 
 #define NTEST_CONCAT2(a, b) a##b
 #define NTEST_CONCAT(a, b) NTEST_CONCAT2(a, b)
-#define NTEST_ID NTEST_CONCAT(ntest_test_, __LINE__)
+// Clang 22 with -Wpedantic calls __COUNTER__ a C2y extension, which it is in
+// C and a long-standing one in C++, with GCC and MSVC: not worth a warning in
+// every unit of a test. The pragma holds to the end of the unit.
+#if defined(__clang__) && defined(__has_warning)
+#if __has_warning("-Wc2y-extensions")
+#pragma clang diagnostic ignored "-Wc2y-extensions"
+#endif
+#endif
+
+// A test's identifier: the line, which reads in a debugger, and __COUNTER__,
+// which tells apart tests of one unit on one line of different headers. All
+// that is named by it has internal linkage (static, or an anonymous
+// namespace), so that the counter, which differs from unit to unit, makes no
+// two definitions of one entity differ. NTEST_ID is expanded once for a test:
+// as the argument of the macro that uses it.
+#define NTEST_ID_LINE(line, counter) ntest_test_##line##_##counter
+#define NTEST_ID_AT(line, counter) NTEST_ID_LINE(line, counter)
+#define NTEST_ID NTEST_ID_AT(__LINE__, __COUNTER__)
 
 #define NTEST(name) NTEST_PLAIN(name, NTEST_ID)
 #define NTEST_PLAIN(name, id)                                                  \

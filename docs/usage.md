@@ -339,9 +339,9 @@ initialization of the registration objects, which the C++ standard leaves
 unspecified. With GCC and Clang, it is the link order.
 
 Each test macro declares an object with static storage duration whose name
-is derived from `__LINE__`, so two test macros on the same line do not
-compile. `ntest::run` reports two registered tests with the same name as an
-error.
+is derived from `__LINE__` and `__COUNTER__`, so tests on the same line, of one
+file or of two headers included into one unit, compile. `ntest::run` reports
+two registered tests with the same name as an error.
 
 A linker extracts an object file from a static library only to resolve an
 undefined symbol, and the registration objects alone do not cause

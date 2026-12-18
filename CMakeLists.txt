@@ -195,6 +195,7 @@ if(NTEST_BUILD_TESTS)
     ntest_program(ntest_example examples/minimal/test.cpp)
     ntest_program(ntest_self tests/self.cpp)
     ntest_program(ntest_main_tests tests/no_main.cpp)
+    ntest_program(ntest_same_line tests/same_line.cpp)
     ntest_program(ntest_failing tests/failing.cpp)
     ntest_program(ntest_duplicate tests/duplicate.cpp)
     ntest_program(ntest_discover tests/discover.cpp)
@@ -205,6 +206,7 @@ if(NTEST_BUILD_TESTS)
     target_link_libraries(ntest_example PRIVATE ntest::ntest)
     target_link_libraries(ntest_self PRIVATE ntest::main Threads::Threads)
     target_link_libraries(ntest_main_tests PRIVATE ntest::main)
+    target_link_libraries(ntest_same_line PRIVATE ntest::main)
     target_link_libraries(ntest_failing PRIVATE ntest::ntest Threads::Threads)
     target_link_libraries(ntest_duplicate PRIVATE ntest::ntest)
     target_link_libraries(ntest_discover PRIVATE ntest::main)
@@ -237,6 +239,10 @@ if(NTEST_BUILD_TESTS)
       -- $<TARGET_FILE:ntest_self> --list valued/)
     add_test(NAME main COMMAND ${expect} OUT "^1 test, 1 passed, 0 failed"
       -- $<TARGET_FILE:ntest_main_tests>)
+    # tests on one line of two headers of one unit
+    add_test(NAME same_line COMMAND ${expect}
+      OUT "^20 tests, 20 passed, 0 failed"
+      -- $<TARGET_FILE:ntest_same_line>)
     # the example's undefined symbols and the library's
     if(NOT MSVC)
       add_test(NAME symbols COMMAND ${symbols} $<TARGET_FILE:ntest_example>

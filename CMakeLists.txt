@@ -220,7 +220,12 @@ if(NTEST_BUILD_TESTS)
       add_test(NAME death COMMAND ntest_death)
       add_test(NAME failing_death COMMAND ${expect} EXIT 1
         OUT "death test: child exited with code 0 \\[test fail/death\\]\nFAILED fail/death\n1 test, 0 passed, 1 failed"
-        -- $<TARGET_FILE:ntest_death_failing>)
+        -- $<TARGET_FILE:ntest_death_failing> fail/death)
+      # the message cut where its buffer of 1024 ends: 967 of the child's x
+      string(REPEAT x 967 cut)
+      add_test(NAME failing_death_output COMMAND ${expect} EXIT 1
+        OUT "death test: child stderr did not match \"never\"; stderr: ${cut} \\[test fail/long_stderr\\]\nFAILED fail/long_stderr\n1 test, 0 passed, 1 failed"
+        -- $<TARGET_FILE:ntest_death_failing> fail/long_stderr)
     endif()
     # with exceptions, and the C++ runtime they need
     add_executable(ntest_exceptions tests/exceptions.cpp)

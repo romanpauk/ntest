@@ -122,7 +122,7 @@ void expect(const char *file, int line, F &&run, Outcome expected,
   output[length] = '\0';
 
   char message[1024];
-  Out out(message, sizeof message, 0);
+  Out out(message, sizeof message - 1, 0);
   bool failed = false;
   if (!expected.matches(status)) {
     out << "death test: child ";
@@ -142,6 +142,7 @@ void expect(const char *file, int line, F &&run, Outcome expected,
     if (length != 0) {
       out << "; stderr: " << output;
     }
+    message[out.size] = '\0';
     ::ntest::detail::fail(file, line, message);
   } else {
     ::ntest::detail::passed();

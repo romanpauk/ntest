@@ -5,9 +5,23 @@
 // SPDX-License-Identifier: MIT
 //
 
-// A death expectation that fails: the child returns normally.
+// Death expectations that fail: a child that returns normally, and one whose
+// stderr is longer than the failure message holds.
 #include <ntest/death.hpp>
 
+#include <stdio.h>
+
 NTEST("fail/death") { NTEST_EXPECT_DEATH((void)0, ""); }
+
+NTEST("fail/long_stderr") {
+  NTEST_EXPECT_DEATH(
+      {
+        for (int i = 0; i < 3000; ++i) {
+          fputc('x', stderr);
+        }
+        _exit(1);
+      },
+      "never");
+}
 
 NTEST_MAIN();

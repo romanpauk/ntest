@@ -88,8 +88,10 @@ verifies the exception checks and the reporting of tests that throw.
 ### Death tests
 
 On POSIX systems, `death` runs the death checks in
-[tests/death.cpp](../tests/death.cpp), and `failing_death` verifies that a
-death check fails when the child process exits with status 0.
+[tests/death.cpp](../tests/death.cpp), `failing_death` verifies that a
+death check fails when the child process exits with status 0, and
+`failing_death_output` that the failure message of a child with a long
+standard error is cut to the size of its buffer.
 
 ### CTest discovery
 
